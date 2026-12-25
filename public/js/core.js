@@ -11,6 +11,19 @@ export const languages = {
   "pa-IN": "Punjabi",
   "od-IN": "Odia",
 };
+export const nativeNames = {
+  "te-IN": "తెలుగు",
+  "hi-IN": "हिन्दी",
+  "ta-IN": "தமிழ்",
+  "kn-IN": "ಕನ್ನಡ",
+  "ml-IN": "മലയാളം",
+  "mr-IN": "मराठी",
+  "bn-IN": "বাংলা",
+  "gu-IN": "ગુજરાતી",
+  "pa-IN": "ਪੰਜਾਬੀ",
+  "od-IN": "ଓଡ଼ିଆ",
+};
+
 export function date(offset = 0, base = new Date()) {
   const d = new Date(base);
   d.setDate(d.getDate() + offset);

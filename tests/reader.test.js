@@ -59,13 +59,13 @@ test("Sarvam request flow with mock responses only", async (t) => {
                   title: "Trees",
                   explanation: page,
                   question: "What do trees give?",
-                  answer: "Sugar",
+                  answer: "చక్కెర",
                 },
           ),
         );
       case "sarvam-translate:v1":
-        assert.equal(b.target_language_code, "te-IN");
-        return Response.json({ translated_text: "చక్కెర" });
+        assert.equal(b.target_language_code, "hi-IN");
+        return Response.json({ translated_text: "चीनी" });
       case "bulbul:v3":
         return Response.json({ audios: ["YWJj"] });
       default:
@@ -77,6 +77,7 @@ test("Sarvam request flow with mock responses only", async (t) => {
   assert.equal(text, page);
   const lesson = await api("lesson", { text, lang });
   assert.equal(lesson.answer, "చక్కెర");
+  assert.equal((await api("lesson", { text, lang: "hi-IN" })).answer, "चीनी");
   assert.equal(
     (await api("listen", { text: lesson.question, lang })).audio,
     "YWJj",

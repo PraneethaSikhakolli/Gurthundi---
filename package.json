@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "check:languages": "node scripts/check-languages.js"
   },
   "engines": {
     "node": ">=22.12"

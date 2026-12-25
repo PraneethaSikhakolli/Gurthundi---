@@ -1,7 +1,7 @@
-import { wav } from "./audio.js";
+import { wav, speechClips, appendSpeech } from "./audio.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
-import { date, languages, schedule, local } from "./core.js";
+import { date, languages, nativeNames, schedule, local } from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -91,7 +91,7 @@ function home() {
           '" ' +
           (k === lang ? "selected" : "") +
           ">" +
-          v +
+          (nativeNames[k] ? v + " · " + nativeNames[k] : v) +
           "</option>",
       )
       .join("") +
@@ -171,10 +171,9 @@ function save() {
   localStorage.reads = JSON.stringify(next);
   items = next;
 }
-async function start(text, sample) {
+async function start(text, sample, selected = lang) {
   if (text.trim().length < 15 || text.length > 6000)
     throw Error("Use 15 to 6,000 characters for one reading.");
-  const selected = lang;
   await status();
   if (!live && selected !== "en-IN")
     throw Error(
@@ -190,6 +189,7 @@ async function start(text, sample) {
     text,
     created: date(),
     ai: live,
+    conversational: selected === "te-IN",
   };
   save();
   draft = "";
@@ -217,6 +217,9 @@ function lesson() {
       btn("listen", "Listen", "sound", "secondary") +
       btn("quiz", "Test my recall", "right", "primary") +
       "</div>" +
+      (item.lang === "te-IN" && !item.conversational
+        ? btn("refreshTelugu", "New conversational lesson", "book", "secondary")
+        : "") +
       btn("remove", "Remove from library", "", "muted"),
   );
 }
@@ -227,7 +230,7 @@ function quiz() {
       esc(source) +
       "</h2>" +
       btn("listen", "Listen", "sound", "secondary") +
-      '<textarea maxlength="1200" aria-label="Your answer" placeholder="Answer in your own words…"></textarea><div class="row">' +
+      '<textarea maxlength="6000" aria-label="Your answer" placeholder="Answer in your own words…"></textarea><div class="muted" role="status" id="micStatus">Speak for up to 90 seconds. Record again to add more.</div><div class="row">' +
       btn("speak", "Speak answer", "mic", "secondary") +
       btn("check", "Check answer", "right", "primary") +
       "</div>",
@@ -249,6 +252,8 @@ function when(i) {
 async function grade() {
   reply = $("textarea").value.trim();
   if (!reply) throw Error("Type or speak your answer first.");
+  if (reply.length > 6000)
+    throw Error("Shorten your answer to 6,000 characters.");
   const clean = (s) =>
     s
       .trim()
@@ -405,11 +410,22 @@ async function speak(b) {
   stop();
   const area = $("textarea"),
     id = version;
+  const info = $("#micStatus");
+  let tick, timeout;
+  const clearTimers = () => {
+    clearTimeout(timeout);
+    clearInterval(tick);
+  };
   const reset = () => {
+    clearTimers();
     if (id !== version) return;
     recording = null;
     $('[data-do="listen"]').disabled = false;
-    b.innerHTML = icon("mic") + "Speak answer";
+    b.innerHTML =
+      icon("mic") + (area.value.trim() ? "Add speech" : "Speak answer");
+    info.textContent = area.value.trim()
+      ? "Check the transcript or add more before grading."
+      : "No speech detected. Try again or type.";
     $('[data-do="check"]')?.removeAttribute("disabled");
   };
   if (!item.ai) {
@@ -420,7 +436,13 @@ async function speak(b) {
       );
     const rec = new Speech();
     rec.lang = item.lang;
-    rec.onresult = (e) => (area.value = e.results[0][0].transcript);
+    rec.continuous = true;
+    rec.onresult = (e) => {
+      if (id !== version) return;
+      for (let i = e.resultIndex; i < e.results.length; i++)
+        if (e.results[i].isFinal)
+          area.value = appendSpeech(area.value, e.results[i][0].transcript);
+    };
     rec.onend = reset;
     rec.onerror = (e) => {
       if (e.error !== "aborted")
@@ -432,6 +454,7 @@ async function speak(b) {
     recording = {
       cancel: () => {
         recording = null;
+        clearTimers();
         rec.abort();
       },
       finish: () => rec.stop(),
@@ -443,15 +466,19 @@ async function speak(b) {
       close();
       return;
     }
-    const chunks = [],
+    const chunks = [];
+    let rec;
+    try {
       rec = new MediaRecorder(stream);
+    } catch (error) {
+      close();
+      throw error;
+    }
     rec.ondataavailable = (e) => chunks.push(e.data);
-    const timeout = setTimeout(() => {
-      if (rec.state === "recording") rec.stop();
-    }, 28000);
+
     rec.onstop = async () => {
       close();
-      clearTimeout(timeout);
+      clearTimers();
       if (id !== version) return;
       b.disabled = true;
       b.textContent = "Transcribing…";
@@ -460,11 +487,17 @@ async function speak(b) {
         const decoded = await ctx.decodeAudioData(
           await new Blob(chunks).arrayBuffer(),
         );
-        const result = await api("voice", {
-          audio: wav(decoded.getChannelData(0)),
-          lang: item.lang,
-        });
-        area.value = result.text;
+        const clips = [...speechClips(decoded.getChannelData(0))];
+        for (const [i, clip] of clips.entries()) {
+          if (id !== version) return;
+          info.textContent =
+            "Transcribing part " + (i + 1) + " of " + clips.length;
+          const result = await api("voice", {
+            audio: wav(clip),
+            lang: item.lang,
+          });
+          area.value = appendSpeech(area.value, result.text);
+        }
       } catch (e) {
         notify(e.message);
       } finally {
@@ -472,16 +505,33 @@ async function speak(b) {
         if (id === version) reset();
       }
     };
-    rec.start();
+    try {
+      rec.start();
+    } catch (error) {
+      close();
+      throw error;
+    }
     recording = {
       cancel: () => {
         recording = null;
+        clearTimers();
         close();
         if (rec.state === "recording") rec.stop();
       },
-      finish: () => rec.stop(),
+      finish: () => {
+        if (rec.state === "recording") rec.stop();
+      },
     };
   }
+  const began = Date.now();
+  info.textContent = "Recording · 90 seconds left";
+  tick = setInterval(() => {
+    info.textContent =
+      "Recording · " +
+      Math.max(0, 90 - Math.floor((Date.now() - began) / 1000)) +
+      " seconds left";
+  }, 1000);
+  timeout = setTimeout(() => recording?.finish(), 90000);
   $('[data-do="listen"]').disabled = true;
   $('[data-do="check"]').disabled = true;
   b.innerHTML = icon("stop") + "Stop recording";
@@ -579,6 +629,7 @@ const handlers = {
     $("textarea").focus();
   },
   start: () => start(draft.trim()),
+  refreshTelugu: () => start(item.text, null, item.lang),
   browse: () => $("#photo").click(),
   snap,
   capture: () => {
@@ -635,7 +686,15 @@ document.onclick = async (e) => {
     original = b.innerHTML;
   busy = true;
   if (
-    ["start", "check", "sample0", "sample1", "sample2", "listen"].includes(a)
+    [
+      "start",
+      "refreshTelugu",
+      "check",
+      "sample0",
+      "sample1",
+      "sample2",
+      "listen",
+    ].includes(a)
   ) {
     b.disabled = true;
     b.textContent =

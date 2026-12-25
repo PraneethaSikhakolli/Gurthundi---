@@ -16,19 +16,41 @@ Scan a page, hear its main idea and answer from memory. Compare attempts and rev
 
 Without a key, English practice uses Tesseract, browser speech and keyword checks.
 
+## 10 Indian languages + English
+
+Choose **Learn in** before opening a page. Lessons, narration, spoken answers and feedback use the selected language. Navigation stays in English.
+
+| Language | Code | Example recall question from The Hidden Forest |
+| --- | --- | --- |
+| Telugu | te-IN | ఫంగస్ దారాలు చెట్టుకు ఏవి తీసుకొస్తాయి? |
+| Hindi | hi-IN | पानी और खनिजों के बदले पेड़ कवक को क्या प्रदान करते हैं? |
+| Tamil | ta-IN | இந்தக் கூட்டுறவில் மரங்கள் பூஞ்சைகளுக்கு என்ன வழங்குகின்றன? |
+| Kannada | kn-IN | ಮೈಕೋರೈಜಾ ಸಹಭಾಗಿತ್ವದಲ್ಲಿ ಮರಗಳು ಶಿಲೀಂಧ್ರಗಳಿಗೆ ಏನು ಪೂರೈಸುತ್ತವೆ? |
+| Malayalam | ml-IN | ഫംഗസുകളും മരങ്ങളും തമ്മിലുള്ള ഈ പങ്കാളിത്തത്തെ എന്താണ് വിളിക്കുന്നതെന്ന് ഈ ഭാഗം പറയുന്നു? |
+| Marathi | mr-IN | मायकोरायझा भागीदारीमध्ये झाडांसाठी बुरशीचे धागे काय गोळा करतात? |
+| Bengali | bn-IN | মাইকোরাইজা অংশীদারিত্বে গাছপালা ছত্রাককে কী সরবরাহ করে? |
+| Gujarati | gu-IN | ઝાડ માટે ફૂગના તાંતણા શું એકત્રિત કરે છે? |
+| Punjabi | pa-IN | ਫੰਗਲ ਧਾਗੇ ਰੁੱਖਾਂ ਲਈ ਕੀ ਇਕੱਠਾ ਕਰਦੇ ਹਨ? |
+| Odia | od-IN | ଶର୍କରା ବଦଳରେ ଗଛ ପାଇଁ କବକ ସୂତା କ'ଣ ସଂଗ୍ରହ କରେ? |
+
+Run [the live check](scripts/check-languages.js) with `npm run check:languages` or `npm run check:languages -- te-IN` for one language. This uses Sarvam credits.
+
+The check generates a lesson, reads its answer with Bulbul, transcribes it with Saaras and grades it. It checks the script and result. Test microphone quality separately on your device.
+
 ## Try Telugu
 
 - Choose Telugu and upload a printed page or open **The Hidden Forest**.
 - Check scanned text, then listen to the explanation.
 - Select **Test my recall** and listen to the question.
-- Speak for up to 28 seconds or type. Check the transcript before grading.
+- Speak for up to 90 seconds or type. Use **Add speech** to continue. Check the transcript before grading.
 - Retry a missed answer. A correct answer schedules reviews under **Recall**.
 
 | Feature | Sarvam integration |
 | --- | --- |
 | Page transcription | Token Factory · Gemma 4 |
 | Lessons and feedback | Sarvam 105B |
-| Translations | Sarvam Translate |
+| Everyday Telugu | Sarvam 105B directly |
+| Other Indian language translations | Sarvam Translate |
 | Narration | Bulbul v3 |
 | Spoken answers | Saaras v4 |
 

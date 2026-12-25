@@ -51,6 +51,12 @@ async function chat(task, data) {
   });
   return JSON.parse(r.choices[0].message.content);
 }
+const spokenTelugu = `Write directly in everyday spoken Telugu, in Telugu script, like a friend explaining a book.
+Use short sentences, familiar words and natural English loanwords in Telugu script.
+Explain unfamiliar technical terms through what they do. For example, use ఫంగస్ instead of శిలీంధ్రాలు and describe its role if the passage gives one.
+Use familiar Telugu when easy, like నీళ్లు and చక్కెర. Prefer a friendly question as the title, like "చెట్లకు ఫంగస్ ఎలా సాయపడుతుంది?" For tree roots use వేర్లు. Avoid awkward translations, invented facts and forced English.
+Address the reader directly. Do not import examples into unrelated topics.`;
+
 export async function api(action, b) {
   const lang = b.lang || "en-IN";
   assert(Object.hasOwn(languages, lang));
@@ -114,18 +120,21 @@ export async function api(action, b) {
     form.append("mode", "transcribe");
     form.append("language_code", lang);
     return {
-      text: plain((await call("speech-to-text", form)).transcript, 3000),
+      text: (await call("speech-to-text", form)).transcript?.trim() || "",
     };
   }
   if (action === "lesson") {
     const x = await chat(
-      "Teach this passage in simple English. Return {title, explanation, question, answer}, all strings. Title at most six words. Explain the key idea in two short sentences. Preserve the concrete details needed for the answer. Ask one specific why or how recall question answerable from the passage alone. Give a one sentence ideal answer. Do not include outside facts.",
+      (lang === "te-IN"
+        ? spokenTelugu
+        : "Teach this passage in simple English.") +
+        " Return {title, explanation, question, answer}, all strings. Title at most six words. Explain the key idea in two short sentences. Preserve the concrete details needed for the answer. Ask one specific recall question about the main idea with an explicit answer in the passage. The question must be answerable from the explanation itself. Ask about the purpose, benefit or mechanism, never about distance or quantity. Give a one sentence ideal answer. Do not include outside facts.",
       { passage: plain(b.text) },
     );
     const entries = await Promise.all(
       ["title", "explanation", "question", "answer"].map(async (k) => {
         let v = plain(x[k], 700);
-        if (lang !== "en-IN")
+        if (lang !== "en-IN" && lang !== "te-IN")
           v = plain(
             (
               await call("translate", {
@@ -146,11 +155,11 @@ export async function api(action, b) {
   if (action === "grade") {
     const r = await chat(
       "Compare reply with expected meaning allowing paraphrases and mixed languages. Reject contradictions. Return {correct:boolean,feedback:string}. In one short sentence, name the exact fact they recalled or explain the missing fact using the expected answer. Never comment on language proficiency or generic correctness. Write in " +
-        languages[lang],
+        (lang === "te-IN" ? "Telugu. " + spokenTelugu : languages[lang]),
       {
         question: plain(b.question, 900),
         expected: plain(b.answer, 900),
-        reply: plain(b.reply, 1200),
+        reply: plain(b.reply, 6000),
       },
     );
     assert(typeof r.correct === "boolean");

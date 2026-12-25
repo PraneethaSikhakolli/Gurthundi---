@@ -28,3 +28,28 @@ function wav(buf) {
 }
 
 export { wav };
+
+// Saaras REST accepts 30 seconds. Prefer a quiet 80 ms boundary near 24 s.
+export function* speechClips(samples) {
+  const rate = 16000;
+  let start = 0;
+  while (samples.length - start > 28 * rate) {
+    let cut = start + 24 * rate,
+      quietest = Infinity;
+    for (let i = start + 20 * rate; i < start + 26 * rate; i += 640) {
+      let energy = 0;
+      for (let j = i - 640; j < i + 640; j++) energy += samples[j] ** 2;
+      if (energy < quietest) {
+        quietest = energy;
+        cut = i;
+      }
+    }
+    yield samples.subarray(start, cut);
+    start = cut;
+  }
+  if (samples.length > start) yield samples.subarray(start);
+}
+
+export function appendSpeech(draft, text) {
+  return [draft.trimEnd(), text.trim()].filter(Boolean).join(" ");
+}
