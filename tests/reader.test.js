@@ -86,3 +86,39 @@ test("Sarvam request flow with mock responses only", async (t) => {
   assert.equal((await api("grade", { ...lesson, lang, reply })).correct, true);
   await assert.rejects(api("listen", { lang: "xx", text }));
 });
+
+test("each topic is taught separately and recall sees only the explanations", async (t) => {
+  const old = process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY = "mock-key";
+  t.after(() => {
+    if (old === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = old;
+  });
+  const text =
+    "First topic 95\n\n" +
+    "This is a longer paragraph with evidence. ".repeat(5) +
+    "\n\nSecond topic\n\nOne more fact.";
+  const paragraphs = ["Evidence for one.", "Evidence for two."];
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const input = JSON.parse(JSON.parse(opts.body).messages[1].content);
+    let result;
+    if (input.passage) {
+      const second = input.passage.startsWith("Second topic");
+      if (!second) assert(!input.passage.includes("Second topic"));
+      result = { explanation: paragraphs[second ? 1 : 0] };
+    } else {
+      assert.deepEqual(input, { explanation: paragraphs });
+      result = {
+        title: "Two topics",
+        question: "Which evidence?",
+        answer: paragraphs[1],
+      };
+    }
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify(result) } }],
+    });
+  });
+  const result = await api("lesson", { text, lang: "en-IN" });
+  assert.equal(result.answer, paragraphs[1]);
+  assert.equal(result.explanation, paragraphs.join("\n\n"));
+});

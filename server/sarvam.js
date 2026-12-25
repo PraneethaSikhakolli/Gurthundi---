@@ -1,3 +1,4 @@
+import { generateStory, addMeanings } from "./story.js";
 import { readFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { createWorker } from "tesseract.js";
@@ -34,10 +35,11 @@ async function call(path, data) {
   );
   return r.json();
 }
-async function chat(task, data) {
+async function chat(task, data, budget = 2200) {
   const r = await call("v1/chat/completions", {
     model: "sarvam-105b",
     reasoning_effort: null,
+    max_tokens: budget,
     response_format: { type: "json_object" },
     messages: [
       {
@@ -55,7 +57,33 @@ const spokenTelugu = `Write directly in everyday spoken Telugu, in Telugu script
 Use short sentences, familiar words and natural English loanwords in Telugu script.
 Explain unfamiliar technical terms through what they do. For example, use ఫంగస్ instead of శిలీంధ్రాలు and describe its role if the passage gives one.
 Use familiar Telugu when easy, like నీళ్లు and చక్కెర. Prefer a friendly question as the title, like "చెట్లకు ఫంగస్ ఎలా సాయపడుతుంది?" For tree roots use వేర్లు. Avoid awkward translations, invented facts and forced English.
+Use established Telugu names for peoples, places and books.
+వాడుకలో ఉన్న తెలుగు పదాలే వాడు. ఉదాహరణకు "సంస్కృతి", "మధ్య ఆసియా", "ఆర్యులు", "ఋగ్వేదం". "కల్చర్", "టెక్స్ట్", "సెక్షన్" లాంటి పదాలు వద్దు. అంచనా అయితే "ఉండొచ్చని రచయిత అంటున్నారు" అని చెప్పు.
 Address the reader directly. Do not import examples into unrelated topics.`;
+
+// Keep a heading with the text that follows it. Group short wrapped lines.
+export function splitSections(text) {
+  const sections = [];
+  let current = "";
+  for (const line of text
+    .split(/\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean)) {
+    const heading = line.length < 100 && !/[.!?।]$/.test(line);
+    if (
+      sections.length < 3 &&
+      current.length > 160 &&
+      (heading || line.length > 180) &&
+      /[.!?।]$/.test(current)
+    ) {
+      sections.push(current);
+      current = "";
+    }
+    current = current ? current + "\n" + line : line;
+  }
+  if (current) sections.push(current);
+  return sections;
+}
 
 export async function api(action, b) {
   const lang = b.lang || "en-IN";
@@ -99,6 +127,17 @@ export async function api(action, b) {
     return { text: text.trim() };
   }
   assert(key(), "Add SARVAM_API_KEY to .env to enable this feature.");
+  if (action === "story") {
+    const text = plain(b.text);
+    assert(text.length >= 80, "Use at least 80 characters for a story.");
+    const story = await generateStory(
+      text,
+      languages[lang],
+      chat,
+      b.useOutline === true,
+    );
+    return addMeanings(story, lang, translateExcerpt);
+  }
   if (action === "listen") {
     const r = await call("text-to-speech", {
       text: plain(b.text, 1500),
@@ -124,33 +163,101 @@ export async function api(action, b) {
     };
   }
   if (action === "lesson") {
-    const x = await chat(
-      (lang === "te-IN"
-        ? spokenTelugu
-        : "Teach this passage in simple English.") +
-        " Return {title, explanation, question, answer}, all strings. Title at most six words. Explain the key idea in two short sentences. Preserve the concrete details needed for the answer. Ask one specific recall question about the main idea with an explicit answer in the passage. The question must be answerable from the explanation itself. Ask about the purpose, benefit or mechanism, never about distance or quantity. Give a one sentence ideal answer. Do not include outside facts.",
-      { passage: plain(b.text) },
-    );
+    const passage = plain(b.text);
+    const sections = splitSections(passage);
+    const style = lang === "te-IN" ? spokenTelugu : "Teach in plain English.";
+    const instruction = `Explain the central idea and one specific example, in two short sentences.
+Preserve uncertainty. Distinguish what the author observes from what they think it suggests.
+Keep names accurate. Do not invent causes or treat correlations as proof. Ignore page numbers, broken text and incomplete sentences.`;
+    const quiz = `Use a short descriptive title and one specific question that can be answered from the explanation alone. Give a one-sentence answer. Return JSON {title, question, answer} as strings.`;
+    let x;
+    let paragraphs;
+    if (sections.length === 1) {
+      x = await chat(
+        style +
+          " " +
+          instruction +
+          " " +
+          quiz +
+          " Include explanation as a fourth string.",
+        { passage },
+      );
+      paragraphs = [plain(x.explanation, 1200)];
+    } else {
+      // Isolate the source sections so one topic cannot displace another.
+      paragraphs = await Promise.all(
+        sections.map(async (section) => {
+          const tentative = /\b(suggests?|might|possibly|hypothesis)\b/i.test(
+            section,
+          );
+          const part = await chat(
+            style +
+              " " +
+              instruction +
+              (tentative
+                ? " Separate the evidence and the author's tentative inference. Include may or might. Never say that a genetic marker proves where a population came from."
+                : "") +
+              " Return JSON {explanation} with a single short paragraph, under 45 words. No introduction or heading.",
+            { passage: section },
+          );
+          const summary = plain(part.explanation, 1200);
+          if (!tentative) return summary;
+          const label = lang === "te-IN" ? "రచయిత అంచనా" : "Author’s hypothesis";
+          return label + " — " + summary;
+        }),
+      );
+      x = await chat(
+        style +
+          " " +
+          quiz +
+          " Cover all topics in the title. Ask about one explicit example in the last paragraph only. Do not add outside facts.",
+        { explanation: paragraphs },
+      );
+    }
+    async function localize(value) {
+      const input = plain(value, 1200);
+      if (lang === "en-IN" || lang === "te-IN") return input;
+      const result = await call("translate", {
+        input,
+        source_language_code: "en-IN",
+        target_language_code: lang,
+        model: "sarvam-translate:v1",
+        mode: "formal",
+      });
+      return plain(result.translated_text, 1500);
+    }
     const entries = await Promise.all(
       ["title", "explanation", "question", "answer"].map(async (k) => {
-        let v = plain(x[k], 700);
-        if (lang !== "en-IN" && lang !== "te-IN")
-          v = plain(
-            (
-              await call("translate", {
-                input: v,
-                source_language_code: "en-IN",
-                target_language_code: lang,
-                model: "sarvam-translate:v1",
-                mode: "formal",
-              })
-            ).translated_text,
-            900,
-          );
-        return [k, v];
+        const v =
+          k === "explanation"
+            ? (await Promise.all(paragraphs.map(localize))).join("\n\n")
+            : await localize(x[k]);
+        return [k, plain(v, k === "explanation" ? 1500 : 900)];
       }),
     );
     return Object.fromEntries(entries);
+  }
+  if (action === "questions") {
+    assert(Array.isArray(b.facts) && b.facts.length === 5);
+    const facts = b.facts.map((f) => plain(f, 12000));
+    assert(facts.join("").length <= 20000);
+    const result = await chat(
+      "Write four different short recall questions about these facts in " +
+        languages[lang] +
+        '. Ask for a concept, reason or function. Use no fictional names. Each answer must follow from the supplied facts. Return JSON {"questions":[{"question":"question","answer":"short answer"}]}.',
+      { facts },
+    );
+    assert(
+      Array.isArray(result.questions) &&
+        result.questions.length >= 3 &&
+        result.questions.length <= 5,
+    );
+    return {
+      questions: result.questions.map((q) => ({
+        question: plain(q.question, 900),
+        answer: plain(q.answer, 900),
+      })),
+    };
   }
   if (action === "grade") {
     const r = await chat(
@@ -166,4 +273,28 @@ export async function api(action, b) {
     return { correct: r.correct, feedback: plain(r.feedback, 900) };
   }
   throw Error("Unknown action");
+}
+
+export async function translateExcerpt(input, lang) {
+  const latin =
+    !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(input);
+  if (latin && lang === "en-IN") return input;
+  if (!latin || input.length > 1000) {
+    const result = await chat(
+      "Translate only this passage into " +
+        languages[lang] +
+        '. If already in that language copy it exactly. Preserve names, numbers, uncertainty and scientific terms. Return JSON {"translation":"..."}.',
+      { input },
+      5000,
+    );
+    return plain(result.translation, 12000);
+  }
+  const translated = await call("translate", {
+    input,
+    source_language_code: "en-IN",
+    target_language_code: lang,
+    model: "sarvam-translate:v1",
+    mode: "formal",
+  });
+  return plain(translated.translated_text, 3000);
 }

@@ -5,6 +5,11 @@ import { api, key, assert } from "./sarvam.js";
 const files = new Set([
   "/index.html",
   "/js/app.js",
+  "/js/story.js",
+  "/js/study.js",
+  "/js/examples.js",
+  "/js/scenes.js",
+  "/story.css",
   "/js/core.js",
   "/js/samples.js",
   "/js/audio.js",

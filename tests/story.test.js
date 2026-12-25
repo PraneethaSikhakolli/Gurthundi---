@@ -1,0 +1,149 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { examples } from "../public/js/examples.js";
+import { checkStory, generateStory } from "../server/story.js";
+import { storyPage } from "../public/js/story.js";
+
+for (const example of examples) {
+  test(
+    example.title + " has recurring characters and exact source excerpts",
+    () => {
+      const lines = example.scenes.map((s) => s.excerpt);
+      for (const line of lines) assert.ok(example.text.includes(line));
+      const story = {
+        ...example,
+        scenes: example.scenes.map((s, i) => ({ ...s, line: i + 1 })),
+      };
+      assert.equal(checkStory(story, lines).scenes.length, 5);
+      assert.throws(() =>
+        checkStory({ ...story, scenes: story.scenes.slice(1) }, lines),
+      );
+      story.scenes[2].line = 6;
+      assert.throws(() => checkStory(story, lines));
+    },
+  );
+}
+
+test("A draft is checked, revised, and mapped to the original source in reading order", async () => {
+  const { text, title, cast, setting, scenes } = examples[3];
+  const replies = [
+    { genre: "process", lines: [2, 1, 3, 4, 6], cast, setting },
+    {
+      title,
+      cast,
+      setting,
+      scenes: scenes.map((s) => ({ ...s, body: "Pip met Dot." })),
+    },
+    { bodies: scenes.map((s) => s.body) },
+  ];
+  const story = await generateStory(text, "English", async () =>
+    replies.shift(),
+  );
+  assert.equal(replies.length, 0);
+  assert.equal(story.scenes[4].body, scenes[4].body);
+  assert.ok(story.scenes[0].excerpt.startsWith("A message"));
+  assert.ok(story.scenes[4].excerpt.startsWith("The receiving system"));
+});
+test("Story display escapes user and model text", () => {
+  const s = { ...examples[1], text: "<script>", title: "<img>" };
+  assert.doesNotMatch(
+    storyPage(
+      s,
+      () => "",
+      (s) => s.replaceAll("<", "&lt;"),
+    ),
+    /<script>|<img>/,
+  );
+});
+
+test("Telugu edits retain the five linked scenes without fixed dialogue", async () => {
+  const { text, scenes, title, setting, cast } = examples[4];
+  const calls = [];
+  const responses = [
+    { lines: [1, 2, 3, 5, 6], outline: scenes.map((s) => s.heading) },
+    { title, setting, cast, scenes: structuredClone(scenes) },
+    { bodies: scenes.map((s) => s.body) },
+  ];
+  const story = await generateStory(text, "Telugu", async (prompt, data) => {
+    calls.push({ prompt, data });
+    return responses.shift();
+  });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(
+    story.scenes.map((s) => s.body),
+    scenes.map((s) => s.body),
+  );
+  assert.ok(story.scenes.every((s) => text.includes(s.excerpt)));
+  assert.doesNotMatch(calls[1].prompt, /shadow play|funny personal message/);
+  assert.match(calls[1].prompt, /తెలుగు/);
+});
+
+test("A sample outline is opt-in and only applies to the exact reading", async () => {
+  const sample = examples[1];
+  const calls = [];
+  const story = await generateStory(
+    sample.text,
+    "Telugu",
+    async (_, input) => {
+      calls.push(input);
+      return calls.length === 1
+        ? structuredClone(sample)
+        : { bodies: sample.scenes.map((s) => s.body) };
+    },
+    true,
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].premise.length, 5);
+  assert.equal(story.scenes[4].excerpt, sample.scenes[4].excerpt);
+  await assert.rejects(
+    generateStory(
+      sample.text + " More detail.",
+      "Telugu",
+      async (_, input) => {
+        assert.ok(input.numberedPassage);
+        throw Error("New plot requested");
+      },
+      true,
+    ),
+    /New plot requested/,
+  );
+});
+
+import { addMeanings } from "../server/story.js";
+import { meaningBlock } from "../public/js/story.js";
+test("All sample scenes show the fact after the story, including the nucleus example", () => {
+  for (const sample of examples) {
+    const html = storyPage(
+      sample,
+      () => "",
+      (s) => s,
+    );
+    assert.equal(html.match(/class="meaning"/g).length, 5);
+    for (const scene of sample.scenes) {
+      const fact = scene.meaning ?? scene.excerpt;
+      assert.ok(html.includes(scene.body + '</p><aside class="meaning">'));
+      assert.ok(html.includes(fact));
+      if (sample.lang === "te-IN") assert.match(fact, /[అ-హ]/);
+    }
+  }
+  const nucleus = examples[4].scenes[2];
+  assert.match(nucleus.meaning, /న్యూక్లియస్ ఉండదు.*హీమోగ్లోబిన్/);
+  assert.ok(meaningBlock(nucleus, "te-IN", (s) => s).includes(nucleus.excerpt));
+});
+test("Translate each unique source once, without sending the fictional narration", async () => {
+  const story = {
+    scenes: [1, 2].map(() => ({
+      body: "A fictional ride",
+      excerpt: "A new source sentence.",
+    })),
+  };
+  let count = 0;
+  await addMeanings(story, "hi-IN", async (input, lang) => {
+    assert.equal(input, "A new source sentence.");
+    assert.equal(lang, "hi-IN");
+    count++;
+    return "एक नया वाक्य।";
+  });
+  assert.equal(count, 1);
+  assert.equal(story.scenes[1].meaning, "एक नया वाक्य।");
+});

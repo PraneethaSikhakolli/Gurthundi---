@@ -4,7 +4,7 @@
 
 Sarvam Year-End Hackathon · Resolution 01 · Read More Books
 
-Scan a page, hear its main idea and answer from memory. Compare attempts and review on days 1, 3 and 7.
+Paste or scan a page. Read five illustrated scenes, listen, then explain the idea from memory or take a quiz. Story reviews return on days 1, 3, 7 and 14.
 
 ## Run locally
 
@@ -14,7 +14,7 @@ Scan a page, hear its main idea and answer from memory. Compare attempts and rev
 4. Run `npm start` and open [Gurthundi](http://127.0.0.1:4173).
 5. Run `npm test` for local and mocked API checks.
 
-Without a key, English practice uses Tesseract, browser speech and keyword checks.
+Try Bodyville in English or Telugu without a key. The sample quiz checks keywords. Browser speech depends on installed voices. Connected dictation sends recordings to Sarvam.
 
 ## 10 Indian languages + English
 

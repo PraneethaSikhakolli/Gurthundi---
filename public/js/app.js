@@ -1,3 +1,18 @@
+import {
+  demoButton,
+  studyPlan,
+  due,
+  startRound,
+  complete,
+  schedulePanel,
+  syncDates,
+  sampleQuestions,
+  localGrade,
+  spellingHint,
+  blanks,
+} from "./study.js";
+import { examples } from "./examples.js";
+import { storyPage, storyShelf } from "./story.js";
 import { wav, speechClips, appendSpeech } from "./audio.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
@@ -16,7 +31,7 @@ let live = false,
   days = JSON.parse(localStorage.days || "[]"),
   item,
   tab = "home",
-  mode = "photo",
+  mode = "text",
   draft = "",
   recording,
   audio,
@@ -77,9 +92,11 @@ function home() {
   tab = "home";
   frame();
   main.innerHTML =
-    '<section class="hero"><div><h1>Read it,<br>remember it <em>forever.</em></h1><p>Turn a book page into a spoken explanation and practice recall in your own language.</p></div><img src="/assets/book.png" alt=""></section><section class="panel"><div class="row"><div class="tabs">' +
-    btn("upload", "Upload page", "upload", mode === "photo" ? "active" : "") +
+    '<section class="hero"><div><div class="tag lab">Read &amp; recall</div><h1>Read it,<br>remember it <em>forever.</em></h1><p>Turn your textbook into a five-scene story with characters inspired by what you read.</p><div class="demoLink">' +
+    demoButton(btn) +
+    '</div></div><img src="/assets/book.png" alt=""></section><section class="panel"><div class="row"><div class="tabs">' +
     btn("paste", "Paste text", "text", mode === "text" ? "active" : "") +
+    btn("upload", "Upload page", "upload", mode === "photo" ? "active" : "") +
     '</div><label class="language">' +
     icon("lang") +
     '<span>Learn in</span><select aria-label="Learning language">' +
@@ -95,7 +112,9 @@ function home() {
           "</option>",
       )
       .join("") +
-    '</select></label></div><div id="input"></div></section><section class="samples"><h2>Try a sample read</h2><div class="grid">' +
+    '</select></label></div><div id="input"></div></section>' +
+    storyShelf(examples, btn, icon) +
+    '<section class="samples"><h2>Quick Explain samples</h2><div class="grid">' +
     samples
       .map((s, i) =>
         btn(
@@ -115,7 +134,7 @@ function home() {
     "</div></section>";
   $("select").onchange = (e) => {
     localStorage.language = lang = e.target.value;
-    if (!live && lang !== "en-IN")
+    if (!live && lang !== "en-IN" && lang !== "te-IN")
       notify("Connect Sarvam for translated lessons.");
   };
   $("#input").innerHTML =
@@ -126,12 +145,24 @@ function home() {
         btn("browse", "Choose file", "file", "primary") +
         btn("snap", "Take photo", "camera", "secondary") +
         "</div></div>"
-      : '<textarea placeholder="Paste a passage from your book…" aria-label="Book passage">' +
+      : '<textarea placeholder="Paste a passage here, or open a story below to explore its source…" aria-label="Book passage">' +
         esc(draft) +
-        '</textarea><div class="row"><small>15–6,000 characters</small>' +
-        btn("start", "Start reading", "right", "primary") +
-        "</div>";
-  if ($("textarea")) $("textarea").oninput = (e) => (draft = e.target.value);
+        '</textarea><div id="outlineOption" hidden><label><input type="checkbox" id="outline"> Use the sample story’s plot</label></div><div class="row controls"><small id="count"></small><div class="choices">' +
+        btn("start", "Quick Explain", "", "secondary") +
+        btn("generate", "Create story", "book", "primary") +
+        '</div></div><div id="storyStatus" role="status" hidden></div>';
+  if ($("textarea")) {
+    const area = $("textarea");
+    area.oninput = () => {
+      draft = area.value;
+      const known = examples.some((e) => e.text === draft.trim());
+      $("#outlineOption").hidden = !known;
+      if (!known) $("#outline").checked = false;
+      $("#count").textContent =
+        draft.trim().length + " / 6,000 · 80+ for a story";
+    };
+    area.oninput();
+  }
   if ($(".drop")) {
     const drop = $(".drop");
     drop.ondragover = (e) => {
@@ -195,6 +226,194 @@ async function start(text, sample, selected = lang) {
   draft = "";
   mode = "photo";
   lesson();
+}
+async function generate() {
+  const text = draft.trim(),
+    selected = lang;
+  const area = $("textarea"),
+    note = $("#storyStatus");
+  note.hidden = false;
+  if (text.length < 80 || text.length > 6000) {
+    note.textContent =
+      "For a story, paste 80–6,000 characters. Shorter passages work with Quick Explain.";
+    area.focus();
+    return;
+  }
+  note.textContent =
+    "Sarvam is choosing a cast and writing five connected scenes…";
+  area.readOnly = true;
+  $("select").disabled = true;
+  try {
+    const useOutline = $("#outline").checked;
+    const story = await api("story", { lang: selected, text, useOutline });
+    item = {
+      ...story,
+      useOutline,
+      text,
+      lang: selected,
+      id: crypto.randomUUID(),
+      created: date(),
+    };
+    showStory();
+    draft = "";
+  } catch {
+    note.innerHTML =
+      "We couldn’t create a story this time. Your passage is still here. Try again or open a sample chapter." +
+      demoButton(btn);
+  } finally {
+    area.readOnly = false;
+    const select = $("select");
+    if (select) select.disabled = false;
+  }
+}
+function prepareStudy() {
+  item.plan ??= studyPlan(item.created || date());
+  syncDates(item);
+}
+function scheduleView() {
+  return schedulePanel(item, btn, esc, date());
+}
+async function beginQuiz(demo = false) {
+  prepareStudy();
+  if (item.run) return showQuestion();
+  if (!item.questions) {
+    if (item.sample) item.questions = sampleQuestions(item);
+    else {
+      try {
+        const facts = item.scenes.map((s) => s.meaning || s.excerpt);
+        item.questions = (
+          await api("questions", { lang: item.lang, facts })
+        ).questions;
+      } catch {
+        item.questions = blanks(item);
+      }
+    }
+  }
+  if (demo) item.demo ??= structuredClone(item.plan);
+  const plan = demo ? item.demo : item.plan;
+  item.run = {
+    ...startRound(plan, item.questions.length, demo ? due(plan) : date()),
+    demo,
+  };
+  save();
+  showQuestion();
+}
+function answerField() {
+  return `<textarea aria-label="Your answer" maxlength="6000" placeholder="Type here or speak your answer…"></textarea>
+ <div class="row voiceBar">${btn("speak", "Speak answer", "mic", "secondary")}<small id="micStatus" role="status">Speak for up to 90 seconds or type. Edit before submitting.</small></div>`;
+}
+function retell() {
+  source =
+    item.lang === "te-IN"
+      ? "కథ గుర్తు తెచ్చుకోండి. నేర్చుకున్న విషయాన్ని మీ మాటల్లో చెప్పండి."
+      : "What do you remember? Explain the main idea in your own words.";
+  reader(`<div class="tag">From memory</div><h2>${esc(source)}</h2>
+ ${btn("listen", "Listen", "sound")}${answerField()}
+ <div class="actions">${btn("compare", "Compare with chapter", "right", "primary")}${btn("returnStory", "Back to story", "book")}</div>`);
+}
+function compare() {
+  const text = $("textarea").value.trim();
+  if (!text) throw Error("Speak or type an explanation first.");
+  reader(`<div class="tag">Self-check</div><h2>What did you remember?</h2><p>${esc(text)}</p>
+ <h3>Key points</h3>${item.scenes.map((s) => `<aside class="meaning">${esc(s.meaning || s.excerpt)}</aside>`).join("")}
+ <div class="actions">${btn("retell", "Try again", "mic", "secondary")}${btn("beginQuiz", "Take quiz", "right", "primary")}${btn("returnStory", "Back to story", "book")}</div>`);
+}
+function showQuestion() {
+  const run = item.run,
+    q = item.questions[run.queue[run.index]];
+  source = q.question;
+  reader(`<div class="tag">${run.demo ? "Demo · " + run.today : run.scheduled ? "Scheduled review" : "Recall"} · ${run.index + 1} of ${run.queue.length}</div>
+ <h2 lang="${item.lang}">${esc(q.question)}</h2>
+ <p class="muted">${q.blank ? "Say or type the missing word." : "Answer from memory."}</p>
+ ${btn("listen", "Listen", "sound")}${answerField()}
+ <div class="actions">${btn("checkStory", "Check answer", "right", "primary")}${btn("passQuestion", "I don’t know", "", "secondary")}</div>`);
+}
+async function checkStoryAnswer(skip = false) {
+  const run = item.run,
+    index = run.queue[run.index],
+    q = item.questions[index];
+  const reply = skip ? "" : $("textarea").value.trim();
+  if (!skip && !reply) throw Error("Enter your answer or choose I don’t know.");
+  let correct = false,
+    feedback = "";
+  const close = reply && spellingHint(reply, q.answer);
+  if (close) {
+    correct = true;
+    feedback =
+      item.lang === "te-IN"
+        ? "చాలా దగ్గరగా చెప్పారు! చిన్న స్పెల్లింగ్ పొరపాటే. పాయింట్ మీకే."
+        : "Just a spelling slip. You get the point.";
+  } else if (reply) {
+    if (q.blank) correct = reply.toLowerCase() === q.answer.toLowerCase();
+    else if (item.sample) correct = localGrade(item, index, reply);
+    else
+      ({ correct, feedback } = await api("grade", {
+        question: q.question,
+        answer: q.answer,
+        lang: item.lang,
+        reply,
+      }));
+  }
+  if (!correct) run.missed.push(index);
+  run.index++;
+  const last = run.index === run.queue.length;
+  if (last) finishRound();
+  save();
+  reader(`<div class="tag">${close ? "You were close!" : correct ? "Got it" : "Worth another look"}</div>
+ <h2>${esc(q.question)}</h2>
+ ${reply ? `<p>Your answer · ${esc(reply)}</p>` : ""}
+ <aside class="meaning"><strong>${close ? "Correct spelling" : "Key idea"}</strong>${esc(q.answer)}</aside>
+ <p>${esc(feedback || (correct ? "You recalled the key idea." : "Try saying the key idea once before moving on."))}</p>
+ ${item.sample ? "<small>Local practice checks keywords.</small>" : ""}
+ <div class="actions">${btn(last ? "roundResult" : "nextQuestion", last ? "See progress" : "Next question", "right", "primary")}</div>`);
+}
+function finishRound() {
+  const run = item.run,
+    plan = run.demo ? item.demo : item.plan;
+  const earned = complete(plan, run);
+  item.latest = {
+    total: run.queue.length,
+    missed: run.missed,
+    demo: run.demo,
+    earned,
+  };
+  if (!run.demo) {
+    syncDates(item);
+    if (!run.missed.length) {
+      days = [...new Set([...days, date()])];
+      localStorage.days = JSON.stringify(days);
+    }
+  }
+  delete item.run;
+}
+function roundResult() {
+  const { total, missed } = item.latest;
+  reader(
+    `<h2>${total - missed.length} of ${total} correct</h2><p>${missed.length ? "Missed questions come back tomorrow." : item.latest.earned ? "Review complete!" : "Practice complete."}</p>${scheduleView()}<div class="actions">${btn("readAgain", "Read again", "book", "secondary")}${btn("library", "Open library", "library", "secondary")}</div>`,
+  );
+}
+
+function moveSlide(delta) {
+  item.slide = Math.max(0, Math.min(4, (item.slide || 0) + delta));
+  showStory();
+}
+function showStory() {
+  if (!item.id) {
+    const id = "example-" + examples.indexOf(item);
+    item = items.find((x) => x.id === id) || {
+      ...item,
+      id,
+      sample: true,
+      created: date(),
+    };
+  }
+  prepareStudy();
+  save();
+  const current = item.scenes[item.slide || 0];
+  source = [current.body, current.meaning || current.excerpt]
+    .join(" ")
+    .slice(0, 1500);
+  reader(storyPage(item, btn, esc) + scheduleView());
 }
 function lesson() {
   source = item.explanation;
@@ -262,19 +481,24 @@ async function grade() {
   const ok = item.terms
     ? item.terms.some((t) => clean(reply).includes(t))
     : clean(reply) === clean(item.answer);
-  const result = item.ai
-    ? await api("grade", {
-        lang: item.lang,
-        question: item.question,
-        answer: item.answer,
-        reply,
-      })
-    : {
-        correct: ok,
-        feedback: ok
-          ? "Your answer matches the key idea."
-          : "Compare your answer with the passage below. Local practice checks key words only.",
-      };
+  const result = spellingHint(reply, item.answer)
+    ? {
+        correct: true,
+        feedback: "You were close! Just a spelling slip. You get the point.",
+      }
+    : item.ai
+      ? await api("grade", {
+          lang: item.lang,
+          question: item.question,
+          answer: item.answer,
+          reply,
+        })
+      : {
+          correct: ok,
+          feedback: ok
+            ? "Your answer matches the key idea."
+            : "Compare your answer with the passage below. Local practice checks key words only.",
+        };
   const previous = item.history?.at(-1);
   item.history = [
     ...(item.history || []),
@@ -341,7 +565,7 @@ function list(page) {
     (recall ? "Recall schedule" : "Your library") +
     '</h2><p class="muted">' +
     (recall
-      ? "Come back 1, 3 and 7 days after your first successful recall. You can practice early without changing your dates."
+      ? "Story reviews are scheduled for days 1, 3, 7 and 14. Quick Explain uses days 1, 3 and 7."
       : "Your readings are saved in this browser.") +
     "</p>" +
     (rows.length
@@ -354,7 +578,11 @@ function list(page) {
                 "</b><small>" +
                 languages[i.lang] +
                 " · " +
-                when(i) +
+                (i.plan
+                  ? i.plan.done + " of 4 reviews done · " + when(i)
+                  : i.scenes
+                    ? "Story · 5 scenes"
+                    : when(i)) +
                 "</small></span>" +
                 icon("right"),
               "",
@@ -377,7 +605,7 @@ async function listen(b) {
     return;
   }
   const id = version;
-  if (item.ai) {
+  if (item.ai || (item.scenes && !item.sample && live)) {
     const data = await api("listen", { text: source, lang: item.lang });
     if (id !== version) return;
     audio = new Audio("data:audio/wav;base64," + data.audio);
@@ -389,11 +617,16 @@ async function listen(b) {
     await audio.play();
   } else {
     if (!window.speechSynthesis)
-      throw Error("Browser speech unavailable. Connect Sarvam for narration.");
+      throw Error(
+        "Browser speech unavailable. Use a browser with speech support.",
+      );
     const u = new SpeechSynthesisUtterance(source);
     u.lang = item.lang;
-    u.onend = stop;
+    u.onend = () => {
+      if (id === version) stop();
+    };
     u.onerror = (e) => {
+      if (id !== version) return;
       if (!["interrupted", "canceled"].includes(e.error))
         notify("Browser voice unavailable.");
       stop();
@@ -411,6 +644,12 @@ async function speak(b) {
   const area = $("textarea"),
     id = version;
   const info = $("#micStatus");
+  const lockAnswer = (disabled) =>
+    document
+      .querySelectorAll(
+        '[data-do="check"],[data-do="compare"],[data-do="checkStory"],[data-do="passQuestion"]',
+      )
+      .forEach((el) => (el.disabled = disabled));
   let tick, timeout;
   const clearTimers = () => {
     clearTimeout(timeout);
@@ -426,9 +665,9 @@ async function speak(b) {
     info.textContent = area.value.trim()
       ? "Check the transcript or add more before grading."
       : "No speech detected. Try again or type.";
-    $('[data-do="check"]')?.removeAttribute("disabled");
+    lockAnswer(false);
   };
-  if (!item.ai) {
+  if (!item.ai && !(item.scenes && live)) {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech)
       throw Error(
@@ -533,7 +772,7 @@ async function speak(b) {
   }, 1000);
   timeout = setTimeout(() => recording?.finish(), 90000);
   $('[data-do="listen"]').disabled = true;
-  $('[data-do="check"]').disabled = true;
+  lockAnswer(true);
   b.innerHTML = icon("stop") + "Stop recording";
 }
 async function scan(file) {
@@ -617,6 +856,45 @@ function calendar() {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
 const handlers = {
+  retell,
+  compare,
+  returnStory: showStory,
+  bodyville: () => {
+    item = examples[lang === "te-IN" ? 4 : 2];
+    showStory();
+  },
+  beginQuiz: () => beginQuiz(false),
+  skipReview: () => beginQuiz(true),
+  resetDemo: () => {
+    delete item.demo;
+    if (item.run?.demo) delete item.run;
+    save();
+    showStory();
+  },
+  resumeQuiz: showQuestion,
+  checkStory: () => checkStoryAnswer(),
+  passQuestion: () => checkStoryAnswer(true),
+  nextQuestion: showQuestion,
+  roundResult,
+  readAgain: () => {
+    item.slide = 0;
+    showStory();
+  },
+  prevSlide: () => moveSlide(-1),
+  nextSlide: () => moveSlide(1),
+  replay: () => {
+    const svg = $(".panorama");
+    svg.setCurrentTime(0);
+  },
+  generate,
+  rewrite: () => {
+    draft = item.text;
+    lang = item.lang;
+    mode = "text";
+    home();
+    $("textarea").focus();
+    scrollTo(0, 0);
+  },
   calendar,
   home,
   upload: () => {
@@ -666,7 +944,7 @@ const handlers = {
   help: async () => {
     await status();
     openDialog(
-      '<h2>How Gurthundi works</h2><p>1. Photograph a page, paste a passage or pick a sample.</p><p>2. Listen, then explain the idea from memory. Speak or type your answer.</p><p>3. Return to Recall on days 1, 3 and 7. A successful recall counts toward your streak.</p><p class="muted">' +
+      '<h2>How Gurthundi works</h2><p>1. Photograph a page, paste a passage or pick a sample.</p><p>2. Listen, then explain the idea from memory or take a quiz. Speak or type your answer.</p><p>3. Return to Recall on days 1, 3, 7 and 14 for stories. A successful recall counts toward your streak.</p><p class="muted">' +
         (live
           ? "Sarvam is connected. Pages, recordings and answers are sent to Sarvam for processing."
           : "Local practice uses sample explanations, fill-in-the-blank questions for pasted text and browser speech where available. Dictation may use your browser’s speech service. Add SARVAM_API_KEY to .env for multilingual AI features.") +
@@ -685,8 +963,15 @@ document.onclick = async (e) => {
   const a = b.dataset.do,
     original = b.innerHTML;
   busy = true;
+  if (a === "generate") {
+    b.disabled = true;
+    b.textContent = "Writing…";
+  }
   if (
     [
+      "beginQuiz",
+      "skipReview",
+      "checkStory",
       "start",
       "refreshTelugu",
       "check",
@@ -701,20 +986,40 @@ document.onclick = async (e) => {
       a === "check" ? "Checking…" : a === "listen" ? "Loading…" : "Preparing…";
   }
   try {
-    if (a.startsWith("sample")) {
+    if (a.startsWith("story-")) {
+      item = examples[Number(a.slice(6))];
+      showStory();
+    } else if (a.startsWith("sample")) {
       const sample = samples[Number(a.slice(6))];
       await start(sample.text, sample);
     } else if (a.startsWith("open")) {
       item = items[Number(a.slice(4))];
-      tab === "recall" ? quiz() : lesson();
+      if (item.scenes) {
+        if (item.run) showQuestion();
+        else if (tab === "recall" && due(item.plan) <= date())
+          await beginQuiz();
+        else showStory();
+      } else tab === "recall" ? quiz() : lesson();
     } else await handlers[a](b);
   } catch (err) {
     notify(err.message);
     b.innerHTML = original;
   } finally {
     busy = false;
+    if (a === "generate") b.innerHTML = original;
     b.disabled = false;
   }
 };
 await status();
-home();
+const sampleIndex = [
+  "history",
+  "telugu",
+  "biology",
+  "networks",
+  "blood-te",
+  "packets-te",
+].indexOf(location.hash.slice(1));
+if (sampleIndex >= 0) {
+  item = examples[sampleIndex];
+  showStory();
+} else home();

@@ -1,0 +1,263 @@
+// Questions for the built-in chapters stay entirely local.
+const banks = {
+  Biology: [
+    [
+      "What do red blood cells carry from the lungs to the tissues?",
+      "ఊపిరితిత్తుల నుంచి ఎర్ర రక్తకణాలు ఏం తీసుకెళ్తాయి?",
+      "Oxygen",
+      "ఆక్సిజన్",
+      /oxygen|\bo2\b|o₂|ఆక్సి|ఆక్సీ/i,
+    ],
+    [
+      "What binds oxygen inside a red blood cell?",
+      "ఎర్ర రక్తకణంలో ఆక్సిజన్‌ని ఏది పట్టుకుంటుంది?",
+      "Haemoglobin",
+      "హీమోగ్లోబిన్",
+      /ha?emoglobin|\bhb\b|హ[ీిెే]మోగ్లోబిన్/i,
+    ],
+    [
+      "Why does a mature human red blood cell lack a nucleus?",
+      "పూర్తిగా ఎదిగిన ఎర్ర రక్తకణంలో న్యూక్లియస్ లేకపోవడం వల్ల లాభమేంటి?",
+      "More room for haemoglobin.",
+      "హీమోగ్లోబిన్‌కి ఎక్కువ చోటు ఉంటుంది.",
+      /ha?emoglobin|\bhb\b|హ[ీిెే]మోగ్లోబిన్/i,
+      /room|space|more|fit|extra|చోట|స్థల|ఎక్కువ/i,
+    ],
+    [
+      "Which cells surround and digest microbes?",
+      "సూక్ష్మజీవుల్ని చుట్టుముట్టి జీర్ణం చేసే కణాలేవి?",
+      "Some white blood cells.",
+      "కొన్ని తెల్ల రక్తకణాలు.",
+      /white|wbc|leu[ck]ocyte|తెల్ల|శ్వేత/i,
+    ],
+    [
+      "What sticks together at a damaged vessel to help stop bleeding?",
+      "రక్తనాళం దెబ్బతిన్న చోట రక్తం కారకుండా ఏవి అతుక్కుంటాయి?",
+      "Platelets",
+      "ప్లేట్‌లెట్లు",
+      /platelet|ప్లేట్/i,
+    ],
+  ],
+  History: [
+    [
+      "Which two regions does the author suggest looking in?",
+      "రచయిత ఏ రెండు ప్రాంతాల్లో వెతకమంటున్నారు?",
+      "Eastern Europe and Central Asia.",
+      "తూర్పు ఐరోపా, మధ్య ఆసియా.",
+      /east.*europe|తూర్పు.*(ఐరోపా|యూరప్)/i,
+      /central asia|మధ్య ఆసియా|సెంట్రల్ ఆసియా/i,
+    ],
+    [
+      "Which genetic marker does the author discuss?",
+      "రచయిత ప్రస్తావించిన జన్యు గుర్తు ఏది?",
+      "R1a1",
+      "R1a1",
+      /r1a1/i,
+    ],
+    [
+      "Which animal did the author consider central to Aryan culture?",
+      "ఆర్యుల సంస్కృతిలో ఏ జంతువు ముఖ్యమని రచయిత అంటున్నారు?",
+      "The horse",
+      "గుర్రం",
+      /horse|గుర్ర|అశ్వ/i,
+    ],
+    [
+      "How many times does the passage say forms of asva appear in the Rig Veda?",
+      "ఋగ్వేదంలో అశ్వ అనే పదం వివిధ రూపాల్లో ఎన్నిసార్లు వచ్చిందని పాఠం చెబుతోంది?",
+      "135 times",
+      "135 సార్లు",
+      /\b135\b|నూట ముప్పై ఐదు|one hundred (and )?thirty[ -]five/i,
+    ],
+  ],
+  Computing: [
+    [
+      "What are the smaller units of a message called?",
+      "మెసేజ్‌లోని చిన్న భాగాల్ని ఏమంటారు?",
+      "Packets",
+      "ప్యాకెట్లు",
+      /packet|ప్యాకె/i,
+    ],
+    [
+      "What does a router check before forwarding a packet?",
+      "రౌటర్ ప్యాకెట్‌ని పంపేముందు ఏం చూస్తుంది?",
+      "The destination address.",
+      "చేరాల్సిన అడ్రస్.",
+      /address|అడ్ర|చిరునామా/i,
+    ],
+    [
+      "Why can packets arrive out of order?",
+      "ప్యాకెట్లు పంపిన వరుసలోనే ఎందుకు చేరకపోవచ్చు?",
+      "They can take different routes.",
+      "వేర్వేరు దారుల్లో వెళ్లొచ్చు.",
+      /different|separate|alternate|వేరు|వేర్వేరు|వివిధ/i,
+      /route|path|road|way|దార|మార్గ/i,
+    ],
+    [
+      "What does the receiver use to restore the order?",
+      "అందుకున్న ప్యాకెట్లను సరైన వరుసలో పెట్టడానికి ఏవి వాడతారు?",
+      "Sequence numbers.",
+      "సీక్వెన్స్ నంబర్లు.",
+      /sequence|సీక్వెన్స్|వరుస నంబ/i,
+    ],
+  ],
+};
+export function sampleQuestions(item) {
+  const te = item.lang === "te-IN";
+  return banks[item.topic].map((row) => ({
+    question: row[te ? 1 : 0],
+    answer: row[te ? 3 : 2],
+  }));
+}
+export function localGrade(item, index, answer) {
+  const patterns = banks[item.topic][index].slice(4);
+  const clean = answer.toLowerCase().trim();
+  return (
+    !/\b(no|not|less|isn't|doesn't|never)\b|తక్కువ|కాదు/.test(clean) &&
+    patterns.every((p) => p.test(clean))
+  );
+}
+export function blanks(item) {
+  return item.scenes
+    .map((s) => {
+      const sentence = s.meaning || s.excerpt;
+      const answer = sentence
+        .match(/[\p{L}\p{M}\p{N}]+/gu)
+        ?.sort((a, b) => b.length - a.length)[0];
+      if (answer)
+        return {
+          question: sentence.replaceAll(answer, "_____"),
+          answer,
+          blank: true,
+        };
+    })
+    .filter(Boolean);
+}
+
+import { date } from "./core.js";
+export const intervals = [1, 3, 7, 14];
+const plus = (today, n) => date(n, new Date(today + "T12:00:00"));
+export function studyPlan(today = date()) {
+  return {
+    dates: intervals.map((n) => plus(today, n)),
+    done: 0,
+    missed: [],
+    retry: null,
+  };
+}
+export function due(plan) {
+  return plan?.retry || plan?.extra || plan?.dates[plan.done];
+}
+export function startRound(plan, count, today = date()) {
+  const scheduled = !!due(plan) && due(plan) <= today;
+  const all = Array.from({ length: count }, (_, i) => i);
+  const queue =
+    scheduled && (plan.retry || plan.extra)
+      ? [...plan.missed]
+      : [...plan.missed, ...all.filter((i) => !plan.missed.includes(i))];
+  return { queue, index: 0, missed: [], scheduled, today, extra: !!plan.extra };
+}
+export function complete(plan, run) {
+  const { scheduled, today, missed } = run;
+  const before = plan.done;
+  if (scheduled && run.extra) {
+    plan.missed = [...missed];
+    plan.extra = missed.length ? plus(today, 1) : null;
+    if (plan.extra >= plan.dates[plan.done]) plan.extra = null;
+    return false;
+  }
+  if (scheduled && !missed.length) {
+    plan.done++;
+    plan.retry = null;
+    plan.missed = [];
+    // Spread any overdue backlog across separate local calendar days.
+    for (let i = plan.done; i < 4; i++) {
+      const earliest = plus(today, i - plan.done + 1);
+      if (plan.dates[i] < earliest) plan.dates[i] = earliest;
+    }
+  } else if (scheduled || missed.length) {
+    plan.missed = scheduled
+      ? [...missed]
+      : [...new Set([...plan.missed, ...missed])];
+    if (scheduled) plan.retry = plus(today, 1);
+    else if (!plan.retry && (!due(plan) || due(plan) > plus(today, 1)))
+      plan.extra = plus(today, 1);
+  }
+  return plan.done > before;
+}
+
+export function syncDates(item) {
+  const next = due(item.plan);
+  item.days = next ? [next] : [];
+}
+export function schedulePanel(item, btn, esc, today) {
+  const { plan, demo, run } = item;
+  const next = due(plan);
+  const action = run
+    ? btn("resumeQuiz", "Resume quiz", "right", "primary")
+    : btn(
+        "beginQuiz",
+        next <= today ? "Review now" : "Practice recall",
+        "recall",
+        "secondary",
+      );
+  return `<section class="tracker">
+ <div class="tag">Review schedule</div>
+ <h3>${esc(item.label || item.title)} · ${plan.done} of 4 reviews done</h3>
+ <div class="milestones">${intervals.map((d, i) => `<div class="${i < plan.done ? "complete" : ""}">Day ${d}<small>${i < plan.done ? "✓ Done" : plan.dates[i]}</small></div>`).join("")}</div>
+ <p>${next ? (next <= today ? "Due now" : "Next review · " + next) : "All four reviews complete"}${plan.missed.length ? " · " + plan.missed.length + " to revisit" : ""}</p>
+ ${rewardMap(item, plan, esc)}${action}
+ <div class="simulation"><b>Demo${demo ? " · " + demo.done + " of 4 reviews done" : ""}</b>
+ <small>Try future reviews without changing your real dates.</small>
+ ${!run && due(demo || plan) ? btn("skipReview", "Skip to next review", "right", "secondary") : ""}
+ ${demo ? rewardMap(item, demo, esc) : ""}${demo ? btn("resetDemo", "Reset demo") : ""}</div></section>`;
+}
+export function rewardMap(item, plan, esc) {
+  const body = item.sample && item.topic === "Biology";
+  const stops = body
+    ? ["Lung Port", "Haemoglobin Hall", "Guard Post", "Muscle Town"]
+    : item.scenes.slice(1).map((s) => s.heading);
+  const icons = [
+    "M24 4v18m0-8L12 25m12-11 12 11M18 12Q3 15 4 37Q18 43 18 29ZM30 12Q45 15 44 37Q30 43 30 29Z",
+    "M4 18L24 5 44 18ZM6 40H42M10 23V35M24 23V35M38 23V35",
+    "M24 4L41 11Q43 33 24 43Q5 33 7 11Z M16 22L23 29 33 17",
+    "M4 40H44M8 40V18L18 9 28 18V40M28 23H40V40M15 40V28H21V40M34 23V5L44 9 34 13",
+  ];
+  return `<div class="world"><div class="tag">${body ? "Bodyville" : esc(item.title)} · ${plan.done}/4 unlocked</div>
+ <ol>${stops.map((name, i) => `<li class="${i < plan.done ? "earned" : ""}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${i < plan.done ? icons[body ? i : 3] : "M12 20H36V40H12ZM17 20V13a7 7 0 0114 0V20M24 28V33"}"/></svg>${i < plan.done ? esc(name) : "Review " + (i + 1)}</li>`).join("")}</ol>
+ <small>${plan.done ? "Unlocked · " + esc(stops[plan.done - 1]) : "Complete a scheduled review to open the first stop."}</small></div>`;
+}
+export function demoButton(btn) {
+  return (
+    btn("bodyville", "Try Bodyville · Blood cells", "book", "secondary") +
+    "<small>5 scenes · No AI needed · English or Telugu</small>"
+  );
+}
+
+// Only forgive one edit in a substantial word. Never guess numbers or short codes.
+export function spellingHint(reply, expected) {
+  const words = (s) =>
+    s
+      .normalize("NFC")
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}]+/gu) || [];
+  const given = words(reply),
+    key = words(expected);
+  if (!key.length || given.length !== key.length) return false;
+  const changes = key.filter((word, i) => word !== given[i]);
+  if (changes.length !== 1) return false;
+  const i = key.findIndex((word, j) => word !== given[j]);
+  let a = given[i],
+    b = key[i];
+  if (b.length < 5 || /\p{N}/u.test(a + b) || Math.abs(a.length - b.length) > 1)
+    return false;
+  if (a.length > b.length) [a, b] = [b, a];
+  let at = 0;
+  while (at < a.length && a[at] === b[at]) at++;
+  if (a.length !== b.length) return a.slice(at) === b.slice(at + 1);
+  return (
+    a.slice(at + 1) === b.slice(at + 1) ||
+    (a[at] === b[at + 1] &&
+      a[at + 1] === b[at] &&
+      a.slice(at + 2) === b.slice(at + 2))
+  );
+}
