@@ -1,0 +1,51 @@
+export const languages = {
+  "en-IN": "English",
+  "te-IN": "Telugu",
+  "hi-IN": "Hindi",
+  "ta-IN": "Tamil",
+  "kn-IN": "Kannada",
+  "ml-IN": "Malayalam",
+  "mr-IN": "Marathi",
+  "bn-IN": "Bengali",
+  "gu-IN": "Gujarati",
+  "pa-IN": "Punjabi",
+  "od-IN": "Odia",
+};
+export function date(offset = 0, base = new Date()) {
+  const d = new Date(base);
+  d.setDate(d.getDate() + offset);
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+export function schedule(item, today = date()) {
+  if (!item.days)
+    item.days = [1, 3, 7].map((n) => date(n, new Date(today + "T12:00:00")));
+  else if (item.days[0] <= today) item.days.shift();
+  // A missed review should never require two sessions on the same day.
+  if (item.days[0] <= today)
+    item.days = item.days.map((_, i) =>
+      date(i ? 5 : 1, new Date(today + "T12:00:00")),
+    );
+  return item;
+}
+export function local(text) {
+  const lines = text
+    .match(/[^.!?।]+[.!?।]*/gu)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const line = lines.find((s) => s.length > 35) || lines[0];
+  const word = line
+    .match(/[\p{L}\p{M}\p{N}]+/gu)
+    ?.sort((a, b) => b.length - a.length)[0];
+  if (!word) throw Error("Paste a passage with words.");
+  return {
+    title: text.split(/\s+/).slice(0, 6).join(" "),
+    explanation: lines.slice(0, 2).join(" ").slice(0, 800),
+    question:
+      "Which word completes this passage? " + line.replaceAll(word, "_____"),
+    answer: word,
+  };
+}

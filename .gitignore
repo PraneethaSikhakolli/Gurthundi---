@@ -1,0 +1,8 @@
+.env*
+!.env.example
+work/
+.DS_Store
+node_modules/
+*.log
+coverage/
+.vscode/
