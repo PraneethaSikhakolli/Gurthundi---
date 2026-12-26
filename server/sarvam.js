@@ -143,7 +143,9 @@ export async function api(action, b) {
       text: plain(b.text, 1500),
       target_language_code: lang,
       model: "bulbul:v3",
-      speaker: "shubh",
+      ...(lang === "te-IN"
+        ? { speaker: "kavya", pace: 0.95 }
+        : { speaker: "shubh" }),
     });
     return { audio: plain(r.audios[0], 12000000) };
   }
@@ -279,10 +281,12 @@ export async function translateExcerpt(input, lang) {
   const latin =
     !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(input);
   if (latin && lang === "en-IN") return input;
-  if (!latin || input.length > 1000) {
+  if (lang === "te-IN" || !latin || input.length > 1000) {
     const result = await chat(
       "Translate only this passage into " +
-        languages[lang] +
+        (lang === "te-IN"
+          ? "conversational Telugu in Telugu script. Prefer common Telugu over English loanwords. Use ఆవిరి, నీటి చుక్కలు, మేఘాలు, సరస్సులు for vapour, droplets, clouds, lakes when present. Describe condensation as చల్లబడి నీటి చుక్కలుగా మారడం. Use short spoken sentences"
+          : languages[lang]) +
         '. If already in that language copy it exactly. Preserve names, numbers, uncertainty and scientific terms. Return JSON {"translation":"..."}.',
       { input },
       5000,

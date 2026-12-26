@@ -1,38 +1,41 @@
+import { t } from "./i18n.js";
 import { illustration } from "./scenes.js";
-export function storyShelf(examples, btn, icon) {
-  return `<section class="samples"><h2>Explore story chapters</h2>
-    <p class="muted">Read a chapter or try the same passage with a different plot.</p>
+export function storyShelf(examples, btn, icon, lang) {
+  return `<section class="samples"><h2>${t("Explore story chapters")}</h2>
+    <p class="muted">${t("Read a chapter or try the same passage with a different plot.")}</p>
     <div class="shelf">${examples
-      .map((s, i) =>
-        btn(
+      .map((s, i) => {
+        if (s.lang !== (lang === "te-IN" ? "te-IN" : "en-IN")) return "";
+        const local = s.lang === lang || s.topic === "Biology";
+        return btn(
           "story-" + i,
-          `<span class="cover" aria-hidden="true">${["Ⅰ", "ఆ", "✚", "⇄", "✚", "⇄"][i]}</span><span><span class="tag">${s.topic}</span><b>${s.label}</b><small>${s.lang === "te-IN" ? "తెలుగు" : "English"} · 5 scenes</small></span>${icon("right")}`,
+          `<span class="cover" aria-hidden="true">${["Ⅰ", "ఆ", "✚", "⇄", "✚", "⇄"][i]}</span><span><span class="tag">${t(s.topic)}</span><b>${t(s.label)}</b><small>${local ? t("5 scenes") : t("Try this passage")}</small></span>${icon("right")}`,
           "",
           "storyTile",
-        ),
-      )
+        );
+      })
       .join("")}</div></section>`;
 }
 
 export function storyPage(item, btn, esc) {
   const i = item.slide || 0;
-  return `<div class="story" lang="${item.lang.slice(0, 2)}">
- <div class="tag">${item.sample || !item.id ? "Sample chapter" : item.useOutline ? "AI draft · Sample plot" : "AI draft"} · Scene ${i + 1} of 5</div>
+  return `<div class="story" lang="${item.lang === "od-IN" ? "or" : item.lang.slice(0, 2)}">
+ <div class="tag">${item.sample || !item.id ? t("Sample chapter") : item.useOutline ? t("AI draft") + " · " + t("Sample plot") : t("AI draft")} · ${t("Scene")} ${i + 1}/5</div>
  <h2>${esc(item.title)}</h2>
  ${illustration(item, i)}
  <div class="steps">${item.scenes.map((_, j) => `<span class="${j <= i ? "filled" : ""}"></span>`).join("")}</div>
  <div class="row">${btn("listen", "Listen", "sound")}${btn("replay", "Replay scene", "recall")}</div>
  <div class="spread"><div>
  ${item.scenes.map((s, j) => `<section class="scene" ${i === j ? "" : "hidden"}><span class="num">0${j + 1}</span><div><h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>${meaningBlock(s, item.lang, esc, false)}</div></section>`).join("")}
- ${i === 4 ? "<h3>Try it from memory</h3>" + btn("retell", "Explain in your own words", "mic", "secondary retell") : ""}
+ ${i === 4 ? "<h3>" + t("Try it from memory") + "</h3>" + btn("retell", "Explain in your own words", "mic", "secondary retell") : ""}
  <div class="row">${i ? btn("prevSlide", "Back", "back", "secondary") : "<span></span>"}${i < 4 ? btn("nextSlide", "Next", "right", "primary") : btn("beginQuiz", "Take quiz", "recall", "primary")}</div>
  </div><aside class="evidence">
- <div class="tag">Source · 0${i + 1}</div><blockquote>${esc(item.scenes[i].excerpt)}</blockquote>
- <div class="tag">Character key</div>
+ <div class="tag">${t("Source")} · 0${i + 1}</div><blockquote>${esc(item.scenes[i].excerpt)}</blockquote>
+ <div class="tag">${t("Character key")}</div>
  ${item.cast.map((c) => `<p><b>${esc(c.name)}</b><br>${esc(c.role)}</p>`).join("")}
  </aside></div>
- <details><summary>Original passage</summary><p>${esc(item.text)}</p></details>
- <details><summary>Chapter options</summary><div class="actions">${btn("rewrite", "Try this passage", "text", "secondary")}${item.id ? btn("remove", "Remove from library", "", "muted") : ""}</div></details></div>`;
+ <details><summary>${t("Original passage")}</summary><p>${esc(item.text)}</p></details>
+ <details><summary>${t("Chapter options")}</summary><div class="actions">${btn("rewrite", "Try this passage", "text", "secondary")}${item.id ? btn("remove", "Remove from library", "", "muted") : ""}</div></details></div>`;
 }
 const labels = {
   "en-IN": "That means",
@@ -59,4 +62,11 @@ export function meaningBlock(scene, lang, esc, showExcerpt = true) {
       ? `<aside class="meaning"><strong>${labels[lang] || labels["en-IN"]}</strong> ${esc(fact)}</aside>`
       : "") + original
   );
+}
+
+export function narration(scene, lang) {
+  const fact = scene.meaning || (lang === "en-IN" ? scene.excerpt : "");
+  const parts = [scene.body];
+  if (fact && fact !== scene.body) parts.push(labels[lang] + " " + fact);
+  return parts.join("\n\n").slice(0, 1500);
 }

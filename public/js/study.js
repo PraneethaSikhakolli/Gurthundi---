@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 // Questions for the built-in chapters stay entirely local.
 const banks = {
   Biology: [
@@ -109,6 +110,17 @@ export function sampleQuestions(item) {
   }));
 }
 export function localGrade(item, index, answer) {
+  if (item.topic === "Biology" && !["te-IN", "en-IN"].includes(item.lang)) {
+    const clean = (value) =>
+      value
+        .normalize("NFC")
+        .toLowerCase()
+        .replace(/[\s\p{P}\p{Cf}]/gu, "");
+    return [
+      item.questions[index].answer,
+      ["oxygen", "haemoglobin", "platelets"][index],
+    ].some((term) => clean(answer) === clean(term));
+  }
   const patterns = banks[item.topic][index].slice(4);
   const clean = answer.toLowerCase().trim();
   return (
@@ -196,25 +208,25 @@ export function schedulePanel(item, btn, esc, today) {
     ? btn("resumeQuiz", "Resume quiz", "right", "primary")
     : btn(
         "beginQuiz",
-        next <= today ? "Review now" : "Practice recall",
+        next <= today ? t("Review now") : t("Practice recall"),
         "recall",
         "secondary",
       );
   return `<section class="tracker">
- <div class="tag">Review schedule</div>
- <h3>${esc(item.label || item.title)} · ${plan.done} of 4 reviews done</h3>
- <div class="milestones">${intervals.map((d, i) => `<div class="${i < plan.done ? "complete" : ""}">Day ${d}<small>${i < plan.done ? "✓ Done" : plan.dates[i]}</small></div>`).join("")}</div>
- <p>${next ? (next <= today ? "Due now" : "Next review · " + next) : "All four reviews complete"}${plan.missed.length ? " · " + plan.missed.length + " to revisit" : ""}</p>
+ <div class="tag">${t("Review schedule")}</div>
+ <h3>${esc(item.label ? t(item.label) : item.title)} · ${plan.done} ${t("of 4 reviews done")}</h3>
+ <div class="milestones">${intervals.map((d, i) => `<div class="${i < plan.done ? "complete" : ""}">${t("Day")} ${d}<small>${i < plan.done ? "✓ " + t("Done") : plan.dates[i]}</small></div>`).join("")}</div>
+ <p>${next ? (next <= today ? t("Due now") : t("Next review") + " · " + next) : t("All four reviews complete")}${plan.missed.length ? " · " + plan.missed.length + " " + t("to revisit") : ""}</p>
  ${rewardMap(item, plan, esc)}${action}
- <div class="simulation"><b>Demo${demo ? " · " + demo.done + " of 4 reviews done" : ""}</b>
- <small>Try future reviews without changing your real dates.</small>
+ <div class="simulation"><b>${t("Demo")}${demo ? " · " + demo.done + " " + t("of 4 reviews done") : ""}</b>
+ <small>${t("Try future reviews without changing your real dates.")}</small>
  ${!run && due(demo || plan) ? btn("skipReview", "Skip to next review", "right", "secondary") : ""}
  ${demo ? rewardMap(item, demo, esc) : ""}${demo ? btn("resetDemo", "Reset demo") : ""}</div></section>`;
 }
 export function rewardMap(item, plan, esc) {
   const body = item.sample && item.topic === "Biology";
   const stops = body
-    ? ["Lung Port", "Haemoglobin Hall", "Guard Post", "Muscle Town"]
+    ? [t("Lung Port"), t("Haemoglobin Hall"), t("Guard Post"), t("Muscle Town")]
     : item.scenes.slice(1).map((s) => s.heading);
   const icons = [
     "M24 4v18m0-8L12 25m12-11 12 11M18 12Q3 15 4 37Q18 43 18 29ZM30 12Q45 15 44 37Q30 43 30 29Z",
@@ -222,14 +234,16 @@ export function rewardMap(item, plan, esc) {
     "M24 4L41 11Q43 33 24 43Q5 33 7 11Z M16 22L23 29 33 17",
     "M4 40H44M8 40V18L18 9 28 18V40M28 23H40V40M15 40V28H21V40M34 23V5L44 9 34 13",
   ];
-  return `<div class="world"><div class="tag">${body ? "Bodyville" : esc(item.title)} · ${plan.done}/4 unlocked</div>
- <ol>${stops.map((name, i) => `<li class="${i < plan.done ? "earned" : ""}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${i < plan.done ? icons[body ? i : 3] : "M12 20H36V40H12ZM17 20V13a7 7 0 0114 0V20M24 28V33"}"/></svg>${i < plan.done ? esc(name) : "Review " + (i + 1)}</li>`).join("")}</ol>
- <small>${plan.done ? "Unlocked · " + esc(stops[plan.done - 1]) : "Complete a scheduled review to open the first stop."}</small></div>`;
+  return `<div class="world"><div class="tag">${body ? "Bodyville" : esc(item.title)} · ${plan.done}/4 ${t("unlocked")}</div>
+ <ol>${stops.map((name, i) => `<li class="${i < plan.done ? "earned" : ""}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${i < plan.done ? icons[body ? i : 3] : "M12 20H36V40H12ZM17 20V13a7 7 0 0114 0V20M24 28V33"}"/></svg>${i < plan.done ? esc(name) : t("Review") + " " + (i + 1)}</li>`).join("")}</ol>
+ <small>${plan.done ? t("Unlocked") + " · " + esc(stops[plan.done - 1]) : t("Complete a scheduled review to open the first stop.")}</small></div>`;
 }
 export function demoButton(btn) {
   return (
     btn("bodyville", "Try Bodyville · Blood cells", "book", "secondary") +
-    "<small>5 scenes · No AI needed · English or Telugu</small>"
+    "<small>" +
+    t("5 scenes · 10 Indian languages + English") +
+    "</small>"
   );
 }
 

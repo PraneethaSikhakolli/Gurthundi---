@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 const paths = {
   book: "M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15",
   library: "M4 4v16M9 4v16M14 5l5 15M3 8h7",
@@ -29,7 +30,7 @@ const btn = (action, label, i = "", cl = "") =>
   action +
   '">' +
   icon(i) +
-  label +
+  t(label) +
   "</button>";
 
 export { icon, btn };

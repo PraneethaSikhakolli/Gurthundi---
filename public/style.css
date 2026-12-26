@@ -512,5 +512,22 @@ dialog::backdrop {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 700px) {
-  .language select { max-width: 132px; }
+  .language select {
+    max-width: 132px;
+  }
+}
+
+/* Leave room for vowel signs and longer translated controls. */
+html:not(:lang(en)) :is(h1, h2, h3, .tag, button) {
+  letter-spacing: normal;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+html:not(:lang(en)) :is(nav, .row, .choices, .tabs, .actions) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+html:not(:lang(en)) :is(.hero > div, .row > *, nav button) {
+  min-width: 0;
+  max-width: 100%;
 }

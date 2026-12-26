@@ -56,7 +56,12 @@ export function checkStory(story, lines) {
     title,
     setting,
     cast: cast.map(({ name, role }) => ({ name, role })),
-    scenes: scenes.map(({ heading, body, line }) => ({
+    scenes: scenes.map(({ heading, body, line, visual }) => ({
+      ...(Array.isArray(visual) &&
+      visual.length === 5 &&
+      visual.every((v) => valid(v, 24))
+        ? { visual }
+        : {}),
       heading,
       body,
       excerpt: lines[line - 1],
@@ -126,7 +131,7 @@ export async function generateStory(text, language, chat, useOutline = false) {
       ? "నీ స్నేహితుడికి చిన్న కథ చెబుతున్నట్టు రాయి. రోజూ ఇంట్లో మాట్లాడే తెలుగు వాడు. చిన్న వాక్యాలు. అనవసరంగా ఇంగ్లీషు కలపకు. పేర్లు తెలుగులోనే రాయి. సహజంగా ఉండే చోట సైన్స్ పదాల్ని తెలుగు అక్షరాల్లో రాయి."
       : "Use everyday words, short sentences and active verbs.";
   const instructions = `Write a vivid continuous five-scene story for a teenager in ${language}. ${style}
-${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences"}]}. Write all values in ${language}.`;
+${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
   let correction = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -139,9 +144,15 @@ ${direction} Use the premise and exactly the given sequence of facts. Each scene
         result.scenes.forEach((s, i) => (s.line = i + 1));
 
       const draft = checkStory(result, evidence);
+      const localizeCast =
+        language !== "English" &&
+        draft.cast.some((c) => /[a-z]{3}/i.test(c.name + c.role));
+      const castRequest = localizeCast
+        ? "Also return a cast array of {name,role} in the same order. Transliterate character names and translate roles into the target script. Use those same names throughout the five edited paragraphs."
+        : "";
       const edit = await chat(
         `Copyedit this short story in ${language}. ${style}
-Preserve its voice, named characters, sequence and ending. Check each paragraph against its corresponding evidence. Keep the key details and technical codes. Preserve uncertainty. Avoid unrelated accidents or extra science. Do not add facts or repeat the excerpt. Keep each character's exact name in at least two paragraphs. Return JSON {"bodies":["first","second","third","fourth","fifth"]}, five finished paragraphs only.`,
+Preserve its voice, named characters, sequence and ending. Check each paragraph against its corresponding evidence. Keep the key details and technical codes. Preserve uncertainty. Avoid unrelated accidents or extra science. Do not add facts or repeat the excerpt. Keep each character's exact name in at least two paragraphs. Return JSON {"bodies":["first","second","third","fourth","fifth"]}, five finished paragraphs. ${castRequest}`,
         {
           characters: draft.cast,
           bodies: draft.scenes.map((s) => s.body),
@@ -151,6 +162,12 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
       );
       if (!Array.isArray(edit.bodies) || edit.bodies.length !== 5)
         throw Error("Each scene needs one paragraph.");
+      if (
+        localizeCast &&
+        edit.cast?.length === draft.cast.length &&
+        Array.isArray(edit.cast)
+      )
+        result.cast = edit.cast;
       result.scenes.forEach((s, i) => (s.body = edit.bodies[i]));
       return checkStory(result, evidence);
     } catch (error) {

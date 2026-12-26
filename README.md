@@ -14,11 +14,13 @@ Paste or scan a page. Read five illustrated scenes, listen, then explain the ide
 4. Run `npm start` and open [Gurthundi](http://127.0.0.1:4173).
 5. Run `npm test` for local and mocked API checks.
 
-Try Bodyville in English or Telugu without a key. The sample quiz checks keywords. Browser speech depends on installed voices. Connected dictation sends recordings to Sarvam.
+Try Bodyville without a key in any listed language. Read five scenes, answer the local quiz and skip to a demo review. Offline speech depends on installed voices.
 
 ## 10 Indian languages + English
 
-Choose **Learn in** before opening a page. Lessons, narration, spoken answers and feedback use the selected language. Navigation stays in English.
+Change **Learn in** to switch navigation, Bodyville, quizzes and reviews. Saved chapters keep their language. The original passage stays visible alongside the translation.
+
+Connect Sarvam for custom stories, Quick Explain, narration, dictation and answer feedback. Connected dictation sends recordings to Sarvam.
 
 | Language | Code | Example recall question from The Hidden Forest |
 | --- | --- | --- |

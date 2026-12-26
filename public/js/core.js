@@ -45,11 +45,10 @@ export function schedule(item, today = date()) {
   return item;
 }
 export function local(text) {
-  const lines = text
-    .match(/[^.!?।]+[.!?।]*/gu)
+  const lines = (text.match(/[^.!?।]+[.!?।]*/gu) || [])
     .map((s) => s.trim())
     .filter(Boolean);
-  const line = lines.find((s) => s.length > 35) || lines[0];
+  const line = lines.find((s) => s.length > 35) || lines[0] || "";
   const word = line
     .match(/[\p{L}\p{M}\p{N}]+/gu)
     ?.sort((a, b) => b.length - a.length)[0];

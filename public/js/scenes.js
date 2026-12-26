@@ -211,6 +211,227 @@ function packets(i, move) {
   ][i];
 }
 
+// The model can select symbols and short captions, never supply SVG.
+const sheet =
+  path("M-27 -34H13L27 -20V34H-27Z", cream, ink, 3) +
+  path("M13 -34V-20H27M-15 -8H15M-15 4H15M-15 16H4", "none", green, 4);
+const lens =
+  circle(0, 0, 20, "#d9f6ff99") +
+  path("M14 14L34 34", "none", ink, 9) +
+  '<circle r="21" fill="none" stroke="#163e39" stroke-width="5"/>';
+const symbols = {
+  page: sheet,
+  tree: place(0, 39, tree),
+  sun: circle(0, 0, 30, gold),
+  water: path("M0 -39C-95 61 95 61 0 -39", "#4daaca", ink, 3),
+  person: circle(0, -16, 19, gold) + path("M-32 32Q0 -21 32 32Z", green),
+  data: repeat(3, (i) =>
+    place(
+      0,
+      i * 20 - 21,
+      path("M-33 0V16C-33 34 33 34 33 16V0", "#80c6ae", ink, 3) +
+        '<ellipse rx="33" ry="10" fill="#d4f2db" stroke="#163e39" stroke-width="3"/>',
+    ),
+  ),
+  answer:
+    path("M-40 -30H40V21H-12L-29 35V21H-40Z", green) +
+    path("M-16 -5L-5 6 16 -15", "none", cream, 6),
+  search: lens,
+  idea: circle(0, -9, 27, gold) + path("M-10 21H10M-6 30H6", "none", ink, 6),
+  place:
+    path("M-40 30L-12 -30 4 -4 16 -22 43 30Z", green) +
+    circle(27, -24, 11, gold),
+};
+function retrievalScene(text, move) {
+  const documentStack =
+    place(-12, -9, sheet) + place(0, 0, sheet) + place(12, 9, sheet);
+  const question =
+    circle(0, 0, 28, gold) +
+    '<text text-anchor="middle" y="14" font-size="44" fill="#163e39">?</text>';
+  const machine =
+    path("M-52 -36H52V32H-52Z", cream, ink, 4) +
+    place(0, 0, eyes(ink), 2) +
+    path("M-24 42H24", "none", ink, 5);
+  const flow = path("M130 74H514", "none", "#90b9a7", 3);
+  if (/external sources|search|collection|looks? up|databases?/i.test(text)) {
+    return (
+      flow +
+      place(89, 74, symbols.data) +
+      repeat(4, (j) => place(206 + j * 70, 74, sheet, 0.85)) +
+      move(lens, [195, 59], [365, 87], 0) +
+      move(sheet, [415, 74], [527, 74], 0.38, 0.85) +
+      move(symbols.answer, [553, 91], [561, 48], 0.45, 0.55)
+    );
+  }
+  if (
+    /answer|generat(e|es)\b/i.test(text) &&
+    !/augmented generation/i.test(text)
+  ) {
+    return (
+      flow +
+      place(88, 74, documentStack) +
+      move(sheet, [161, 75], [290, 74], 0, 0.6) +
+      place(320, 74, machine) +
+      move(symbols.answer, [388, 74], [537, 74], 0.36)
+    );
+  }
+  if (/passages?|context|evidence|relevant/i.test(text)) {
+    return (
+      flow +
+      place(91, 74, documentStack) +
+      move(sheet, [155, 74], [446, 74], 0, 0.8) +
+      move(question, [270, 74], [385, 74], 0.27, 0.7) +
+      place(539, 74, machine)
+    );
+  }
+  if (/asks?|reader/i.test(text))
+    return (
+      flow +
+      place(94, 74, symbols.person) +
+      move(question, [145, 74], [425, 74], 0.08) +
+      place(539, 74, machine)
+    );
+  return (
+    flow +
+    place(94, 74, symbols.person) +
+    move(question, [149, 74], [257, 74], 0, 0.8) +
+    place(333, 74, documentStack) +
+    move(lens, [320, 46], [390, 85], 0.19, 0.83) +
+    place(539, 74, machine)
+  );
+}
+
+function waterScene(text, move) {
+  const cloud =
+    circle(-36, 0, 22, "white") +
+    circle(0, -10, 34, "white") +
+    circle(36, 0, 24, "white") +
+    path("M-40 0H38V22H-40Z", "white");
+  const lake = path(
+    "M0 119Q80 102 160 118T320 118T480 118T640 118V180H0Z",
+    "#87cddd",
+  );
+  const drop = place(0, 0, symbols.water, 0.19);
+  if (/river|flows?/i.test(text)) {
+    return (
+      lake +
+      place(115, 76, symbols.place, 1.7) +
+      path("M127 79Q220 74 264 103T490 119", "none", "#4daaca", 14) +
+      repeat(5, (j) =>
+        move(circle(0, 0, 5, cream), [164, 81], [394, 123], j * 0.09),
+      )
+    );
+  }
+  if (/rain|precipitat/i.test(text)) {
+    return (
+      lake +
+      place(320, 47, cloud) +
+      repeat(7, (j) =>
+        move(drop, [260 + j * 20, 59], [254 + j * 20, 121], (j % 3) * 0.14),
+      )
+    );
+  }
+  if (/condens|droplets?|clouds?/i.test(text)) {
+    return (
+      lake +
+      place(320, 64, cloud) +
+      repeat(8, (j) =>
+        move(
+          drop,
+          [80 + j * 69, 100],
+          [278 + 12 * j, 65 - (j % 2) * 16],
+          j * 0.05,
+        ),
+      )
+    );
+  }
+  return (
+    lake +
+    (/sun|heat|warm/i.test(text) ? place(102, 51, symbols.sun) : "") +
+    repeat(8, (j) =>
+      move(
+        circle(0, 0, 4 + (j % 3), "#42859a"),
+        [205 + j * 33, 120],
+        [232 + j * 33, 30 + (j % 3) * 12],
+        j * 0.05,
+      ),
+    )
+  );
+}
+function diagram(item, i, move) {
+  const s = item.scenes[i],
+    text = s.excerpt;
+  const retrieval =
+    /\bRAG\b|retrieval[- ]augmented|retriever|external sources|training data/i.test(
+      item.text || text,
+    );
+  const [left, right, action, a, b] =
+    Array.isArray(s.visual) && s.visual.every((v) => typeof v === "string")
+      ? s.visual
+      : [];
+  const caption = (x, label) => {
+    const value = label.trim();
+    const safe = value.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+    return `<text x="${x}" y="154" text-anchor="middle" font-size="${Math.min(20, (x === 320 ? 730 : 330) / value.length)}" fill="${ink}">${safe}</text>`;
+  };
+  if (retrieval) return retrievalScene(text, move) + caption(320, s.heading);
+  if (
+    /evapora|water vapou?r|condens|rainwater|droplets?|precipitation|fall as rain/i.test(
+      text,
+    )
+  )
+    return waterScene(text, move) + caption(320, s.heading);
+  // Use concrete pictures only when supported by the source. Otherwise
+  // animate the two labelled concepts without inventing scenery.
+  const hints = {
+    tree: /plant|tree|leaf|leaves|root|forest/i,
+    sun: /sun|solar|light/i,
+    water: /water|lake|river|rain/i,
+    data: /data|comput|digital/i,
+    page: /book|paper|text|page|document/i,
+    person: /person|people|human|student|reader/i,
+    place: /region|mountain|land|place/i,
+    answer: /answer|reply/i,
+    search: /find|look|search/i,
+    idea: /idea|thought/i,
+  };
+  const icon = (key, n) =>
+    Object.hasOwn(hints, key) && hints[key].test(text)
+      ? symbols[key]
+      : circle(0, 0, 36, n === 1 ? green : gold) +
+        circle(0, 0, 27, cream) +
+        '<text y="9" font-size="26" text-anchor="middle" fill="#163e39">' +
+        n +
+        "</text>";
+  if (!a || !b) {
+    return (
+      place(320, 65, sheet) +
+      move(lens, [228, 39], [343, 76], 0.1) +
+      caption(320, s.heading)
+    );
+  }
+  const x = 130,
+    y = 510;
+  let art = place(x, 71, icon(left, 1)) + place(y, 71, icon(right, 2));
+  if (action === "search") {
+    art += repeat(3, (j) => place(264 + j * 53, 68, sheet, 0.78));
+    art +=
+      move(lens, [229, 42], [373, 78], 0.06) +
+      move(symbols.answer, [535, 99], [564, 49], 0.41, 0.55);
+  } else if (action === "flow") {
+    art += path("M200 72H437L423 59M437 72L423 85", "none", green, 4);
+    art += move(circle(0, 0, 12, gold), [195, 72], [416, 72], 0.1);
+  } else if (action === "compare") {
+    art +=
+      path("M320 28V109", "none", green, 3) +
+      move(icon(left, 1), [164, 71], [270, 71], 0, 0.55) +
+      move(icon(right, 2), [476, 71], [370, 71], 0, 0.55);
+  } else {
+    art += move(lens, [210, 42], [471, 78], 0.1);
+  }
+  return art + caption(x, a) + caption(y, b);
+}
+
 export function illustration(item, i, t) {
   const scene = item.scenes[i];
   const text = scene.excerpt;
@@ -253,7 +474,9 @@ export function illustration(item, i, t) {
       move,
     );
   } else if (
-    /packets?|routers?|sequence numbers/i.test(text) ||
+    /routers?|sequence numbers/i.test(text) ||
+    (/packets?/i.test(text) &&
+      /network|internet|address|router|data packet/i.test(item.text)) ||
     (/packets/i.test(item.text) && /order/i.test(text))
   ) {
     bg = "#dcefe6";
@@ -270,15 +493,8 @@ export function illustration(item, i, t) {
       move,
     );
   } else {
-    bg = "#e5f0de";
-    const caption = scene.heading
-      .slice(0, 35)
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;");
-    art =
-      path("M0 150Q240 72 382 139T640 108V180H0Z", "#b4d5b5") +
-      move(circle(0, 0, 22, gold), [23, 131], [66 + i * 124, 44]) +
-      `<text x="320" y="100" font-family="Georgia" text-anchor="middle" font-size="22" fill="${ink}">${caption}</text>`;
+    bg = "#e1f1ed";
+    art = diagram(item, i, move);
   }
   return `<svg class="panorama" aria-hidden="true" viewBox="0 0 640 180"><defs><linearGradient id="ruby" x2="0" y2="1"><stop stop-color="#ff9a7a"/><stop offset="1" stop-color="#d83f49"/></linearGradient></defs><rect width="640" height="180" fill="${bg}"/>${art}</svg>`;
 }

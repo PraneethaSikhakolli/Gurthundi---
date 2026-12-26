@@ -1,3 +1,5 @@
+import { bodyville } from "./bodyville.js";
+import { t, setLanguage } from "./i18n.js";
 import {
   demoButton,
   studyPlan,
@@ -12,7 +14,7 @@ import {
   blanks,
 } from "./study.js";
 import { examples } from "./examples.js";
-import { storyPage, storyShelf } from "./story.js";
+import { storyPage, storyShelf, narration } from "./story.js";
 import { wav, speechClips, appendSpeech } from "./audio.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
@@ -26,7 +28,9 @@ const esc = (t) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;");
 let live = false,
-  lang = localStorage.language || "en-IN",
+  lang = Object.hasOwn(languages, localStorage.language)
+    ? localStorage.language
+    : "en-IN",
   items = JSON.parse(localStorage.reads || "[]"),
   days = JSON.parse(localStorage.days || "[]"),
   item,
@@ -55,7 +59,7 @@ async function api(action, data) {
 }
 function notify(msg) {
   clearTimeout(timer);
-  $("#toast").textContent = msg;
+  $("#toast").textContent = t(msg);
   $("#toast").hidden = false;
   timer = setTimeout(() => ($("#toast").hidden = true), 6000);
 }
@@ -65,7 +69,7 @@ function stop() {
   window.speechSynthesis?.cancel();
   if (recording) recording.cancel();
   const b = $('[data-do="listen"]');
-  if (b) b.innerHTML = icon("sound") + "Listen";
+  if (b) b.innerHTML = icon("sound") + t("Listen");
 }
 function frame() {
   stop();
@@ -73,33 +77,51 @@ function frame() {
   let streak = 0,
     offset = days.includes(date()) ? 0 : -1;
   while (days.includes(date(offset--))) streak++;
-  $("#streak").innerHTML = icon("fire") + streak + " day streak";
+  $("#streak").innerHTML = icon("fire") + streak + " " + t("day streak");
+  $("#help").ariaLabel = t("How it works");
   $("#help").innerHTML = icon("help");
   const n = items.filter((i) => i.days?.[0] <= date()).length;
   $("nav").innerHTML = [
-    ["home", "Read", "book"],
-    ["library", "Library", "library"],
-    ["recall", "Recall" + (n ? " (" + n + ")" : ""), "recall"],
+    ["home", t("Read"), "book"],
+    ["library", t("Library"), "library"],
+    ["recall", t("Recall") + (n ? " (" + n + ")" : ""), "recall"],
   ]
     .map(([a, t, i]) => btn(a, t, i, tab === a ? "active" : ""))
     .join("");
   $("footer").innerHTML = btn(
     "help",
-    live ? "Powered by Sarvam AI" : "Local practice · Connect Sarvam AI",
+    live ? t("Powered by Sarvam AI") : t("Local practice · Connect Sarvam AI"),
   );
 }
 function home() {
   tab = "home";
+  setLanguage(lang);
   frame();
   main.innerHTML =
-    '<section class="hero"><div><div class="tag lab">Read &amp; recall</div><h1>Read it,<br>remember it <em>forever.</em></h1><p>Turn your textbook into a five-scene story with characters inspired by what you read.</p><div class="demoLink">' +
+    '<section class="hero"><div><div class="tag lab">' +
+    t("Read & recall") +
+    "</div><h1>" +
+    t("Read it,") +
+    "<br>" +
+    t("remember it") +
+    " <em>" +
+    t("forever.") +
+    "</em></h1><p>" +
+    t(
+      "Turn your textbook into a five-scene story with characters inspired by what you read.",
+    ) +
+    '</p><div class="demoLink">' +
     demoButton(btn) +
     '</div></div><img src="/assets/book.png" alt=""></section><section class="panel"><div class="row"><div class="tabs">' +
     btn("paste", "Paste text", "text", mode === "text" ? "active" : "") +
     btn("upload", "Upload page", "upload", mode === "photo" ? "active" : "") +
     '</div><label class="language">' +
     icon("lang") +
-    '<span>Learn in</span><select aria-label="Learning language">' +
+    "<span>" +
+    t("Learn in") +
+    '</span><select aria-label="' +
+    t("Learn in") +
+    '">' +
     Object.entries(languages)
       .map(
         ([k, v]) =>
@@ -113,18 +135,20 @@ function home() {
       )
       .join("") +
     '</select></label></div><div id="input"></div></section>' +
-    storyShelf(examples, btn, icon) +
-    '<section class="samples"><h2>Quick Explain samples</h2><div class="grid">' +
+    storyShelf(examples, btn, icon, lang) +
+    '<section class="samples"><h2>' +
+    t("Quick Explain samples") +
+    '</h2><div class="grid">' +
     samples
       .map((s, i) =>
         btn(
           "sample" + i,
           art(i) +
             '<span><div class="tag">' +
-            s.category +
+            t(s.category) +
             "</div><b>" +
-            s.title +
-            "</b><small>1 min read</small></span>" +
+            t(s.title) +
+            "</b><small>1 min</small></span>" +
             icon("right"),
           "",
           "sample",
@@ -134,20 +158,31 @@ function home() {
     "</div></section>";
   $("select").onchange = (e) => {
     localStorage.language = lang = e.target.value;
-    if (!live && lang !== "en-IN" && lang !== "te-IN")
-      notify("Connect Sarvam for translated lessons.");
+    home();
   };
   $("#input").innerHTML =
     mode === "photo"
       ? '<div class="drop"><span class="big">' +
         icon("upload") +
-        '</span><strong>Drop a photo of your page here</strong><small>JPG, PNG or WebP · Up to 10 MB</small><div class="actions">' +
+        "</span><strong>" +
+        t("Drop a photo of your page here") +
+        "</strong><small>" +
+        t("JPG, PNG or WebP · Up to 10 MB") +
+        '</small><div class="actions">' +
         btn("browse", "Choose file", "file", "primary") +
         btn("snap", "Take photo", "camera", "secondary") +
         "</div></div>"
-      : '<textarea placeholder="Paste a passage here, or open a story below to explore its source…" aria-label="Book passage">' +
+      : '<textarea placeholder="' +
+        t(
+          "Paste a passage here, or open a story below to explore its source…",
+        ) +
+        '" aria-label="' +
+        t("Book passage") +
+        '">' +
         esc(draft) +
-        '</textarea><div id="outlineOption" hidden><label><input type="checkbox" id="outline"> Use the sample story’s plot</label></div><div class="row controls"><small id="count"></small><div class="choices">' +
+        '</textarea><div id="outlineOption" hidden><label><input type="checkbox" id="outline">' +
+        t("Use the sample story’s plot") +
+        '</label></div><div class="row controls"><small id="count"></small><div class="choices">' +
         btn("start", "Quick Explain", "", "secondary") +
         btn("generate", "Create story", "book", "primary") +
         '</div></div><div id="storyStatus" role="status" hidden></div>';
@@ -159,7 +194,7 @@ function home() {
       $("#outlineOption").hidden = !known;
       if (!known) $("#outline").checked = false;
       $("#count").textContent =
-        draft.trim().length + " / 6,000 · 80+ for a story";
+        draft.trim().length + " / 6,000 · " + t("80+ for a story");
     };
     area.oninput();
   }
@@ -187,7 +222,13 @@ function reader(html) {
     '<section class="reader"><div class="row">' +
     btn(
       tab,
-      "Back to " + { home: "Read", library: "Library", recall: "Recall" }[tab],
+      t(
+        {
+          home: t("Back to Read"),
+          library: t("Back to Library"),
+          recall: t("Back to Recall"),
+        }[tab],
+      ),
       "back",
     ) +
     "<small>" +
@@ -208,7 +249,7 @@ async function start(text, sample, selected = lang) {
   await status();
   if (!live && selected !== "en-IN")
     throw Error(
-      "Connect Sarvam for translation or choose English for local practice.",
+      t("Connect Sarvam for translation or choose English for local practice."),
     );
   const result = live
     ? await api("lesson", { text, lang: selected })
@@ -234,13 +275,15 @@ async function generate() {
     note = $("#storyStatus");
   note.hidden = false;
   if (text.length < 80 || text.length > 6000) {
-    note.textContent =
-      "For a story, paste 80–6,000 characters. Shorter passages work with Quick Explain.";
+    note.textContent = t(
+      "For a story, paste 80–6,000 characters. Shorter passages work with Quick Explain.",
+    );
     area.focus();
     return;
   }
-  note.textContent =
-    "Sarvam is choosing a cast and writing five connected scenes…";
+  note.textContent = t(
+    "Sarvam is choosing a cast and writing five connected scenes…",
+  );
   area.readOnly = true;
   $("select").disabled = true;
   try {
@@ -258,7 +301,9 @@ async function generate() {
     draft = "";
   } catch {
     note.innerHTML =
-      "We couldn’t create a story this time. Your passage is still here. Try again or open a sample chapter." +
+      t("We couldn’t create a story this time. Your passage is still here.") +
+      " " +
+      t("Try again or open a sample chapter.") +
       demoButton(btn);
   } finally {
     area.readOnly = false;
@@ -276,7 +321,7 @@ function scheduleView() {
 async function beginQuiz(demo = false) {
   prepareStudy();
   if (item.run) return showQuestion();
-  if (!item.questions) {
+  if (!item.questions?.length) {
     if (item.sample) item.questions = sampleQuestions(item);
     else {
       try {
@@ -289,6 +334,10 @@ async function beginQuiz(demo = false) {
       }
     }
   }
+  if (!item.questions.length) {
+    delete item.questions;
+    throw Error(t("Please try again."));
+  }
   if (demo) item.demo ??= structuredClone(item.plan);
   const plan = demo ? item.demo : item.plan;
   item.run = {
@@ -299,32 +348,33 @@ async function beginQuiz(demo = false) {
   showQuestion();
 }
 function answerField() {
-  return `<textarea aria-label="Your answer" maxlength="6000" placeholder="Type here or speak your answer…"></textarea>
- <div class="row voiceBar">${btn("speak", "Speak answer", "mic", "secondary")}<small id="micStatus" role="status">Speak for up to 90 seconds or type. Edit before submitting.</small></div>`;
+  return `<textarea aria-label="${t("Your answer")}" maxlength="6000" placeholder="${t("Type here or speak your answer…")}"></textarea>
+ <div class="row voiceBar">${btn("speak", "Speak answer", "mic", "secondary")}<small id="micStatus" role="status">${t("Speak for up to 90 seconds or type. Edit before submitting.")}</small></div>`;
 }
 function retell() {
   source =
     item.lang === "te-IN"
       ? "కథ గుర్తు తెచ్చుకోండి. నేర్చుకున్న విషయాన్ని మీ మాటల్లో చెప్పండి."
-      : "What do you remember? Explain the main idea in your own words.";
-  reader(`<div class="tag">From memory</div><h2>${esc(source)}</h2>
+      : t("Tell the main idea in your own words.");
+  reader(`<div class="tag">${t("From memory")}</div><h2>${esc(source)}</h2>
  ${btn("listen", "Listen", "sound")}${answerField()}
  <div class="actions">${btn("compare", "Compare with chapter", "right", "primary")}${btn("returnStory", "Back to story", "book")}</div>`);
 }
 function compare() {
   const text = $("textarea").value.trim();
   if (!text) throw Error("Speak or type an explanation first.");
-  reader(`<div class="tag">Self-check</div><h2>What did you remember?</h2><p>${esc(text)}</p>
- <h3>Key points</h3>${item.scenes.map((s) => `<aside class="meaning">${esc(s.meaning || s.excerpt)}</aside>`).join("")}
+  reader(`<div class="tag">${t("Self-check")}</div><h2>${t("What did you remember?")}</h2><p>${esc(text)}</p>
+ <h3>${t("Key points")}</h3>${item.scenes.map((s) => `<aside class="meaning">${esc(s.meaning || s.excerpt)}</aside>`).join("")}
  <div class="actions">${btn("retell", "Try again", "mic", "secondary")}${btn("beginQuiz", "Take quiz", "right", "primary")}${btn("returnStory", "Back to story", "book")}</div>`);
 }
 function showQuestion() {
+  setLanguage(item.lang);
   const run = item.run,
     q = item.questions[run.queue[run.index]];
   source = q.question;
-  reader(`<div class="tag">${run.demo ? "Demo · " + run.today : run.scheduled ? "Scheduled review" : "Recall"} · ${run.index + 1} of ${run.queue.length}</div>
+  reader(`<div class="tag">${run.demo ? t("Demo") + " · " + run.today : run.scheduled ? t("Scheduled review") : t("Recall")} · ${run.index + 1} of ${run.queue.length}</div>
  <h2 lang="${item.lang}">${esc(q.question)}</h2>
- <p class="muted">${q.blank ? "Say or type the missing word." : "Answer from memory."}</p>
+ <p class="muted">${q.blank ? t("Say or type the missing word.") : t("Answer from memory.")}</p>
  ${btn("listen", "Listen", "sound")}${answerField()}
  <div class="actions">${btn("checkStory", "Check answer", "right", "primary")}${btn("passQuestion", "I don’t know", "", "secondary")}</div>`);
 }
@@ -342,7 +392,7 @@ async function checkStoryAnswer(skip = false) {
     feedback =
       item.lang === "te-IN"
         ? "చాలా దగ్గరగా చెప్పారు! చిన్న స్పెల్లింగ్ పొరపాటే. పాయింట్ మీకే."
-        : "Just a spelling slip. You get the point.";
+        : t("Just a spelling slip. You get the point.");
   } else if (reply) {
     if (q.blank) correct = reply.toLowerCase() === q.answer.toLowerCase();
     else if (item.sample) correct = localGrade(item, index, reply);
@@ -359,13 +409,13 @@ async function checkStoryAnswer(skip = false) {
   const last = run.index === run.queue.length;
   if (last) finishRound();
   save();
-  reader(`<div class="tag">${close ? "You were close!" : correct ? "Got it" : "Worth another look"}</div>
+  reader(`<div class="tag">${close ? t("You were close!") : correct ? t("Got it") : t("Worth another look")}</div>
  <h2>${esc(q.question)}</h2>
- ${reply ? `<p>Your answer · ${esc(reply)}</p>` : ""}
- <aside class="meaning"><strong>${close ? "Correct spelling" : "Key idea"}</strong>${esc(q.answer)}</aside>
- <p>${esc(feedback || (correct ? "You recalled the key idea." : "Try saying the key idea once before moving on."))}</p>
- ${item.sample ? "<small>Local practice checks keywords.</small>" : ""}
- <div class="actions">${btn(last ? "roundResult" : "nextQuestion", last ? "See progress" : "Next question", "right", "primary")}</div>`);
+ ${reply ? `<p>${t("Your answer")} · ${esc(reply)}</p>` : ""}
+ <aside class="meaning"><strong>${close ? t("Correct spelling") : t("Key idea")}</strong>${esc(q.answer)}</aside>
+ <p>${esc(feedback || (correct ? t("You recalled the key idea.") : t("Try saying the key idea once before moving on.")))}</p>
+ ${item.sample ? "<small>" + t("Local practice checks keywords.") + "</small>" : ""}
+ <div class="actions">${btn(last ? "roundResult" : "nextQuestion", last ? t("See progress") : t("Next question"), "right", "primary")}</div>`);
 }
 function finishRound() {
   const run = item.run,
@@ -389,7 +439,7 @@ function finishRound() {
 function roundResult() {
   const { total, missed } = item.latest;
   reader(
-    `<h2>${total - missed.length} of ${total} correct</h2><p>${missed.length ? "Missed questions come back tomorrow." : item.latest.earned ? "Review complete!" : "Practice complete."}</p>${scheduleView()}<div class="actions">${btn("readAgain", "Read again", "book", "secondary")}${btn("library", "Open library", "library", "secondary")}</div>`,
+    `<h2>${total - missed.length} / ${total} · ${t("Correct")}</h2><p>${missed.length ? t("Missed questions come back tomorrow.") : item.latest.earned ? t("Review complete!") : t("Practice complete.")}</p>${scheduleView()}<div class="actions">${btn("readAgain", "Read again", "book", "secondary")}${btn("library", "Open library", "library", "secondary")}</div>`,
   );
 }
 
@@ -398,8 +448,11 @@ function moveSlide(delta) {
   showStory();
 }
 function showStory() {
+  setLanguage(item.lang);
   if (!item.id) {
-    const id = "example-" + examples.indexOf(item);
+    const id = item.questions
+      ? "bodyville-" + item.lang
+      : "example-" + examples.indexOf(item);
     item = items.find((x) => x.id === id) || {
       ...item,
       id,
@@ -410,27 +463,28 @@ function showStory() {
   prepareStudy();
   save();
   const current = item.scenes[item.slide || 0];
-  source = [current.body, current.meaning || current.excerpt]
-    .join(" ")
-    .slice(0, 1500);
+  source = narration(current, item.lang);
   reader(storyPage(item, btn, esc) + scheduleView());
 }
 function lesson() {
+  setLanguage(item.lang);
   source = item.explanation;
   reader(
     '<div class="tag">' +
       (item.ai
-        ? "Explanation"
+        ? t("Explanation")
         : item.terms
-          ? "Sample reading"
-          : "Key excerpt") +
+          ? t("Sample reading")
+          : t("Key excerpt")) +
       "</div><h2>" +
       esc(item.title) +
       '</h2><p class="prose">' +
       esc(source) +
       "</p><details " +
       (item.terms ? "open" : "") +
-      "><summary>Original page</summary><p>" +
+      "><summary>" +
+      t("Original page") +
+      "</summary><p>" +
       esc(item.text) +
       '</p></details><div class="actions">' +
       btn("listen", "Listen", "sound", "secondary") +
@@ -443,13 +497,22 @@ function lesson() {
   );
 }
 function quiz() {
+  setLanguage(item.lang);
   source = item.question;
   reader(
-    '<div class="tag">Active recall</div><h2>' +
+    '<div class="tag">' +
+      t("Active recall") +
+      "</div><h2>" +
       esc(source) +
       "</h2>" +
       btn("listen", "Listen", "sound", "secondary") +
-      '<textarea maxlength="6000" aria-label="Your answer" placeholder="Answer in your own words…"></textarea><div class="muted" role="status" id="micStatus">Speak for up to 90 seconds. Record again to add more.</div><div class="row">' +
+      '<textarea maxlength="6000" aria-label="' +
+      t("Your answer") +
+      '" placeholder="' +
+      t("Answer in your own words…") +
+      '"></textarea><div class="muted" role="status" id="micStatus">' +
+      t("Speak for up to 90 seconds. Record again to add more.") +
+      '</div><div class="row">' +
       btn("speak", "Speak answer", "mic", "secondary") +
       btn("check", "Check answer", "right", "primary") +
       "</div>",
@@ -457,16 +520,20 @@ function quiz() {
 }
 function when(i) {
   return !i.days
-    ? "Ready for a first recall"
+    ? t("Ready for a first recall")
     : !i.days.length
-      ? "Reviews complete"
+      ? t("Reviews complete")
       : i.days[0] <= date()
-        ? "Due now"
-        : "Next recall · " +
-          new Date(i.days[0] + "T12:00").toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-          });
+        ? t("Due now")
+        : t("Next recall") +
+          " · " +
+          new Date(i.days[0] + "T12:00").toLocaleDateString(
+            lang === "od-IN" ? "or-IN" : lang,
+            {
+              day: "numeric",
+              month: "short",
+            },
+          );
 }
 async function grade() {
   reply = $("textarea").value.trim();
@@ -496,8 +563,10 @@ async function grade() {
       : {
           correct: ok,
           feedback: ok
-            ? "Your answer matches the key idea."
-            : "Compare your answer with the passage below. Local practice checks key words only.",
+            ? t("Your answer matches the key idea.")
+            : t(
+                "Compare your answer with the passage below. Local practice checks key words only.",
+              ),
         };
   const previous = item.history?.at(-1);
   item.history = [
@@ -512,21 +581,29 @@ async function grade() {
   save();
   source = item.answer;
   reader(
-    '<div class="tag">Recall feedback</div><h2>' +
-      (result.correct ? "Well remembered!" : "Give it another go") +
+    '<div class="tag">' +
+      t("Recall feedback") +
+      "</div><h2>" +
+      (result.correct ? t("Well remembered!") : t("Give it another go")) +
       "</h2><p>" +
       esc(result.feedback) +
-      '</p><p class="muted">Your answer · ' +
+      '</p><p class="muted">' +
+      t("Your answer") +
+      " · " +
       esc(reply) +
       "</p>" +
       (previous
-        ? "<details><summary>Compare with your last answer · " +
+        ? "<details><summary>" +
+          t("Compare with your last answer") +
+          " · " +
           esc(previous.day) +
           "</summary><p>" +
           esc(previous.reply) +
           "</p></details>"
         : "") +
-      '<div class="result"><b>Model answer</b><p>' +
+      '<div class="result"><b>' +
+      t("Model answer") +
+      "</b><p>" +
       esc(item.answer) +
       "</p>" +
       btn("listen", "Listen", "sound") +
@@ -534,9 +611,13 @@ async function grade() {
       (result.correct
         ? "<p><b>" +
           when(item) +
-          "</b></p><small>Review days 1, 3 and 7 · " +
+          "</b></p><small>" +
+          t("Review days 1, 3 and 7") +
+          " · " +
           (3 - item.days.length) +
-          " of 3 completed</small>" +
+          " " +
+          t("of 3 completed") +
+          "</small>" +
           (item.days.length
             ? "<div>" +
               btn("calendar", "Add reviews to calendar", "recall") +
@@ -552,6 +633,7 @@ async function grade() {
   );
 }
 function list(page) {
+  setLanguage(lang);
   tab = page;
   frame();
   const recall = page === "recall",
@@ -562,11 +644,13 @@ function list(page) {
       : items;
   main.innerHTML =
     '<section class="reader"><h2>' +
-    (recall ? "Recall schedule" : "Your library") +
+    (recall ? t("Recall schedule") : t("Your library")) +
     '</h2><p class="muted">' +
     (recall
-      ? "Story reviews are scheduled for days 1, 3, 7 and 14. Quick Explain uses days 1, 3 and 7."
-      : "Your readings are saved in this browser.") +
+      ? t(
+          "Story reviews are scheduled for days 1, 3, 7 and 14. Quick Explain uses days 1, 3 and 7.",
+        )
+      : t("Your readings are saved in this browser.")) +
     "</p>" +
     (rows.length
       ? rows
@@ -579,9 +663,9 @@ function list(page) {
                 languages[i.lang] +
                 " · " +
                 (i.plan
-                  ? i.plan.done + " of 4 reviews done · " + when(i)
+                  ? i.plan.done + " " + t("of 4 reviews done") + " · " + when(i)
                   : i.scenes
-                    ? "Story · 5 scenes"
+                    ? t("Story") + " · " + t("5 scenes")
                     : when(i)) +
                 "</small></span>" +
                 icon("right"),
@@ -592,8 +676,8 @@ function list(page) {
           .join("")
       : '<div class="panel">' +
         (recall
-          ? "No upcoming reviews. Complete a recall to schedule one."
-          : "Start with a page or a sample reading.") +
+          ? t("No upcoming reviews. Complete a recall to schedule one.")
+          : t("Start with a page or a sample reading.")) +
         '<div class="actions">' +
         btn("home", "Read a page", "book", "primary") +
         "</div></div>") +
@@ -605,7 +689,7 @@ async function listen(b) {
     return;
   }
   const id = version;
-  if (item.ai || (item.scenes && !item.sample && live)) {
+  if (live && (item.ai || item.scenes)) {
     const data = await api("listen", { text: source, lang: item.lang });
     if (id !== version) return;
     audio = new Audio("data:audio/wav;base64," + data.audio);
@@ -614,7 +698,12 @@ async function listen(b) {
       stop();
       notify("Cannot play audio. Please retry.");
     };
-    await audio.play();
+    try {
+      await audio.play();
+    } catch {
+      stop();
+      throw Error(t("Cannot play audio. Please retry."));
+    }
   } else {
     if (!window.speechSynthesis)
       throw Error(
@@ -633,7 +722,7 @@ async function listen(b) {
     };
     speechSynthesis.speak(u);
   }
-  b.innerHTML = icon("stop") + "Stop";
+  b.innerHTML = icon("stop") + t("Stop");
 }
 async function speak(b) {
   if (recording) {
@@ -661,17 +750,17 @@ async function speak(b) {
     recording = null;
     $('[data-do="listen"]').disabled = false;
     b.innerHTML =
-      icon("mic") + (area.value.trim() ? "Add speech" : "Speak answer");
+      icon("mic") + (area.value.trim() ? t("Add speech") : t("Speak answer"));
     info.textContent = area.value.trim()
-      ? "Check the transcript or add more before grading."
-      : "No speech detected. Try again or type.";
+      ? t("Check the transcript or add more before grading.")
+      : t("No speech detected. Try again or type.");
     lockAnswer(false);
   };
   if (!item.ai && !(item.scenes && live)) {
     const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Speech)
       throw Error(
-        "Browser dictation unavailable. Type an answer or connect Sarvam.",
+        t("Browser dictation unavailable. Type an answer or connect Sarvam."),
       );
     const rec = new Speech();
     rec.lang = item.lang;
@@ -686,7 +775,9 @@ async function speak(b) {
     rec.onerror = (e) => {
       if (e.error !== "aborted")
         notify(
-          "Dictation unavailable. Check microphone access or type your answer.",
+          t(
+            "Dictation unavailable. Check microphone access or type your answer.",
+          ),
         );
     };
     rec.start();
@@ -720,7 +811,7 @@ async function speak(b) {
       clearTimers();
       if (id !== version) return;
       b.disabled = true;
-      b.textContent = "Transcribing…";
+      b.textContent = t("Transcribing…");
       try {
         const ctx = new OfflineAudioContext(1, 16000, 16000);
         const decoded = await ctx.decodeAudioData(
@@ -730,7 +821,7 @@ async function speak(b) {
         for (const [i, clip] of clips.entries()) {
           if (id !== version) return;
           info.textContent =
-            "Transcribing part " + (i + 1) + " of " + clips.length;
+            t("Transcribing part") + " " + (i + 1) + "/" + clips.length;
           const result = await api("voice", {
             audio: wav(clip),
             lang: item.lang,
@@ -763,17 +854,19 @@ async function speak(b) {
     };
   }
   const began = Date.now();
-  info.textContent = "Recording · 90 seconds left";
+  info.textContent = t("Recording") + " · 90 " + t("seconds left");
   tick = setInterval(() => {
     info.textContent =
-      "Recording · " +
+      t("Recording") +
+      " · " +
       Math.max(0, 90 - Math.floor((Date.now() - began) / 1000)) +
-      " seconds left";
+      " " +
+      t("seconds left");
   }, 1000);
   timeout = setTimeout(() => recording?.finish(), 90000);
   $('[data-do="listen"]').disabled = true;
   lockAnswer(true);
-  b.innerHTML = icon("stop") + "Stop recording";
+  b.innerHTML = icon("stop") + t("Stop recording");
 }
 async function scan(file) {
   if (!file || busy) return;
@@ -788,7 +881,13 @@ async function scan(file) {
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
     img.close();
     const image = canvas.toDataURL("image/jpeg", 0.85);
-    openDialog("<h2>Reading your page…</h2><p>Looking for printed text.</p>");
+    openDialog(
+      "<h2>" +
+        t("Reading your page…") +
+        "</h2><p>" +
+        t("Looking for printed text.") +
+        "</p>",
+    );
     const result = await api("scan", { image });
     modal.close();
     draft = result.text;
@@ -796,12 +895,18 @@ async function scan(file) {
     home();
     $("#input").insertAdjacentHTML(
       "afterbegin",
-      '<p class="muted">Check the extracted text before starting.</p>',
+      '<p class="muted">' +
+        t("Check the extracted text before starting.") +
+        "</p>",
     );
     $("textarea").focus();
   } catch (e) {
     modal.close();
-    notify(e.message);
+    notify(
+      e.name === "InvalidStateError"
+        ? t("Use a clearer photo or paste the passage.")
+        : e.message,
+    );
   } finally {
     busy = false;
   }
@@ -860,7 +965,7 @@ const handlers = {
   compare,
   returnStory: showStory,
   bodyville: () => {
-    item = examples[lang === "te-IN" ? 4 : 2];
+    item = bodyville(lang);
     showStory();
   },
   beginQuiz: () => beginQuiz(false),
@@ -889,7 +994,7 @@ const handlers = {
   generate,
   rewrite: () => {
     draft = item.text;
-    lang = item.lang;
+    lang = localStorage.language = item.lang;
     mode = "text";
     home();
     $("textarea").focus();
@@ -929,7 +1034,11 @@ const handlers = {
   check: grade,
   remove: () =>
     openDialog(
-      "<h2>Remove this page?</h2><p>This also deletes its review schedule.</p>" +
+      "<h2>" +
+        t("Remove this page?") +
+        "</h2><p>" +
+        t("This also deletes its review schedule.") +
+        "</p>" +
         btn("delete", "Remove", "", "primary") +
         " " +
         btn("close", "Keep it"),
@@ -944,16 +1053,36 @@ const handlers = {
   help: async () => {
     await status();
     openDialog(
-      '<h2>How Gurthundi works</h2><p>1. Photograph a page, paste a passage or pick a sample.</p><p>2. Listen, then explain the idea from memory or take a quiz. Speak or type your answer.</p><p>3. Return to Recall on days 1, 3, 7 and 14 for stories. A successful recall counts toward your streak.</p><p class="muted">' +
+      "<h2>" +
+        t("How Gurthundi works") +
+        "</h2><p>" +
+        t("1. Photograph a page, paste a passage or pick a sample.") +
+        "</p><p>" +
+        t(
+          "2. Listen, then explain the idea from memory or take a quiz. Speak or type your answer.",
+        ) +
+        "</p><p>" +
+        t(
+          "3. Return to Recall on days 1, 3, 7 and 14 for stories. A successful recall counts toward your streak.",
+        ) +
+        '</p><p class="muted">' +
         (live
-          ? "Sarvam is connected. Pages, recordings and answers are sent to Sarvam for processing."
-          : "Local practice uses sample explanations, fill-in-the-blank questions for pasted text and browser speech where available. Dictation may use your browser’s speech service. Add SARVAM_API_KEY to .env for multilingual AI features.") +
-        " Your library stays in this browser.</p>" +
+          ? t(
+              "Sarvam is connected. Pages, recordings and answers are sent to Sarvam for processing.",
+            )
+          : t(
+              "Local practice uses sample explanations, fill-in-the-blank questions for pasted text and browser speech where available. Dictation may use your browser’s speech service. Add SARVAM_API_KEY to .env for multilingual AI features.",
+            )) +
+        " " +
+        t("Your readings are saved in this browser.") +
+        "</p>" +
         btn("close", "Got it", "", "primary"),
     );
     $("footer").innerHTML = btn(
       "help",
-      live ? "Powered by Sarvam AI" : "Local practice · Connect Sarvam AI",
+      live
+        ? t("Powered by Sarvam AI")
+        : t("Local practice · Connect Sarvam AI"),
     );
   },
 };
@@ -965,7 +1094,7 @@ document.onclick = async (e) => {
   busy = true;
   if (a === "generate") {
     b.disabled = true;
-    b.textContent = "Writing…";
+    b.textContent = t("Writing…");
   }
   if (
     [
@@ -983,12 +1112,33 @@ document.onclick = async (e) => {
   ) {
     b.disabled = true;
     b.textContent =
-      a === "check" ? "Checking…" : a === "listen" ? "Loading…" : "Preparing…";
+      a === "check"
+        ? t("Checking…")
+        : a === "listen"
+          ? t("Loading…")
+          : t("Preparing…");
   }
   try {
     if (a.startsWith("story-")) {
-      item = examples[Number(a.slice(6))];
-      showStory();
+      const chapter = examples[Number(a.slice(6))];
+      if (chapter.lang === lang) {
+        item = chapter;
+        showStory();
+      } else if (chapter.topic === "Biology") {
+        handlers.bodyville();
+      } else {
+        if (
+          draft.trim() &&
+          draft !== chapter.text &&
+          !confirm(t("Try this passage") + "?")
+        )
+          return;
+        draft = chapter.text;
+        mode = "text";
+        home();
+        $("textarea").focus();
+        $("#outline").checked = true;
+      }
     } else if (a.startsWith("sample")) {
       const sample = samples[Number(a.slice(6))];
       await start(sample.text, sample);
@@ -1002,7 +1152,11 @@ document.onclick = async (e) => {
       } else tab === "recall" ? quiz() : lesson();
     } else await handlers[a](b);
   } catch (err) {
-    notify(err.message);
+    notify(
+      err.name === "NotAllowedError" && a === "speak"
+        ? t("Check microphone access or type your answer.")
+        : err.message,
+    );
     b.innerHTML = original;
   } finally {
     busy = false;
@@ -1019,7 +1173,9 @@ const sampleIndex = [
   "blood-te",
   "packets-te",
 ].indexOf(location.hash.slice(1));
-if (sampleIndex >= 0) {
+if (location.hash === "#bodyville") {
+  handlers.bodyville();
+} else if (sampleIndex >= 0) {
   item = examples[sampleIndex];
   showStory();
 } else home();
