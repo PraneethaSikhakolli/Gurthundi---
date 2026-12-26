@@ -2,6 +2,8 @@
 
 *Read it, remember it forever.*
 
+[Try Gurthundi live](https://gurthundi.vercel.app/)
+
 Sarvam Year-End Hackathon · Resolution 01 · Read More Books
 
 Paste or scan a page. Read five illustrated scenes, listen, then explain the idea from memory or take a quiz. Story reviews return on days 1, 3, 7 and 14.
