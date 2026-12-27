@@ -25,3 +25,28 @@ test("additional speech preserves typed text and earlier phrases", () => {
     "ఫంగస్ నీళ్లు ఖనిజాలు",
   );
 });
+import { api } from "../server/sarvam.js";
+test("Telugu uses Aditi stories with a Kavya fallback", async (t) => {
+  const old = process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY = "test";
+  t.after(() => {
+    if (old === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = old;
+  });
+  let fail = false;
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, o) => {
+    const body = JSON.parse(o.body);
+    calls.push(body.speaker);
+    if (url.endsWith("/stream"))
+      return fail
+        ? new Response("", { status: 503 })
+        : new Response(new Uint8Array(500));
+    return Response.json({ audios: ["YWJj"] });
+  });
+  const data = { lang: "te-IN", text: "ఆగండీ!" };
+  assert.equal((await api("listen", data)).mime, "audio/mpeg");
+  fail = true;
+  assert.equal((await api("listen", data)).audio, "YWJj");
+  assert.deepEqual(calls, ["aditi_en_stories", "aditi_en_stories", "kavya"]);
+});

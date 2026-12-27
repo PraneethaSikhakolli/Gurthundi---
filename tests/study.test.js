@@ -159,3 +159,48 @@ test("Each chapter illustrates five distinct concepts and moving elements", () =
     assert.ok(art.every((svg, i) => svg !== illustration(item, i, 0)));
   }
 });
+
+import { bodyville } from "../public/js/bodyville.js";
+test("The reader shows Hindi content under English labels and retains original evidence", () => {
+  const chapter = bodyville("hi-IN");
+  for (const [slide, scene] of chapter.scenes.entries()) {
+    const html = storyPage(
+      { ...chapter, slide },
+      () => "",
+      (s) => s,
+    );
+    const [reading, original] = html.split("<details>");
+    assert.ok(reading.includes(chapter.title));
+    assert.ok(reading.includes("Source · 0" + (slide + 1)));
+    assert.ok(
+      reading.includes("<blockquote>" + scene.meaning + "</blockquote>"),
+    );
+    assert.ok(reading.includes("Character key"));
+    assert.ok(reading.includes("That means"));
+    for (const { name, role } of chapter.cast)
+      assert.ok(reading.includes(name) && reading.includes(role));
+    assert.ok(original.includes(scene.excerpt));
+  }
+});
+
+import { biologyPractice } from "../public/js/study.js";
+import { languages, matchesScript } from "../public/js/core.js";
+test("Switching Bodyville language retains platelets for both old and new review queues", () => {
+  for (const lang of Object.keys(languages)) {
+    const short = biologyPractice(lang, 3),
+      full = biologyPractice(lang, 5);
+    assert.deepEqual(short.questions[2], full.questions[4]);
+    assert.equal(full.facts.length, 5);
+    for (const pack of [short, full])
+      pack.questions.forEach((q, index) => {
+        assert.ok(
+          matchesScript(q.question, lang) && matchesScript(q.answer, lang),
+          lang,
+        );
+        assert.ok(
+          localGrade({ ...pack, topic: "Biology" }, index, q.answer),
+          lang,
+        );
+      });
+  }
+});

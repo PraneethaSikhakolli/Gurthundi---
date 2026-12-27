@@ -61,3 +61,39 @@ export function local(text) {
     answer: word,
   };
 }
+
+// A script check catches language drift without rejecting Latin scientific terms.
+const scripts = {
+  "en-IN": /\p{Script=Latin}/u,
+  "te-IN": /\p{Script=Telugu}/u,
+  "hi-IN": /\p{Script=Devanagari}/u,
+  "mr-IN": /\p{Script=Devanagari}/u,
+  "ta-IN": /\p{Script=Tamil}/u,
+  "kn-IN": /\p{Script=Kannada}/u,
+  "ml-IN": /\p{Script=Malayalam}/u,
+  "bn-IN": /\p{Script=Bengali}/u,
+  "gu-IN": /\p{Script=Gujarati}/u,
+  "pa-IN": /\p{Script=Gurmukhi}/u,
+  "od-IN": /\p{Script=Oriya}/u,
+};
+export function matchesScript(text, lang) {
+  const letters = typeof text === "string" && text.match(/\p{L}/gu);
+  const script = scripts[lang];
+  if (!letters || !script) return false;
+  const native = letters.filter((letter) => script.test(letter)).length;
+  return (
+    native >= 0.5 * letters.length &&
+    letters.every(
+      (letter) => script.test(letter) || scripts["en-IN"].test(letter),
+    )
+  );
+}
+
+// Hindi and Marathi share Devanagari. Prefer the explicit source when available.
+export function inputScript(text) {
+  return (
+    Object.keys(scripts).find(
+      (code) => code !== "en-IN" && scripts[code].test(text),
+    ) || "en-IN"
+  );
+}

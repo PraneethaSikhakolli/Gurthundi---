@@ -5,6 +5,12 @@ import { api, key, assert } from "./sarvam.js";
 const files = new Set([
   "/index.html",
   "/js/app.js",
+  "/js/input.js",
+  "/js/book.js",
+  "/js/book-art.js",
+  "/book.css",
+  "/reading.css",
+  "/js/reading.js",
   "/js/bodyville.js",
   "/js/i18n.js",
   "/js/messages.js",
@@ -18,7 +24,7 @@ const files = new Set([
   "/js/audio.js",
   "/js/icons.js",
   "/style.css",
-  "/assets/book.png",
+  "/assets/book.jpg",
   "/assets/icon.svg",
 ]);
 const hits = new Map();
@@ -41,7 +47,7 @@ http
             js: "text/javascript",
             css: "text/css",
             html: "text/html",
-            png: "image/png",
+            jpg: "image/jpeg",
             svg: "image/svg+xml",
           }[f.split(".")[1]],
         );

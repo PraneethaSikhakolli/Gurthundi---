@@ -1,3 +1,4 @@
+import { bodyville } from "./bodyville.js";
 import { t } from "./i18n.js";
 // Questions for the built-in chapters stay entirely local.
 const banks = {
@@ -109,7 +110,90 @@ export function sampleQuestions(item) {
     answer: row[te ? 3 : 2],
   }));
 }
+// The original three-question editions used indices 0, 1 and 4 of the full bank.
+const extraBiology = {
+  "hi-IN": [
+    "परिपक्व लाल रक्त कोशिका में केंद्रक न होने से क्या फायदा होता है?",
+    "हीमोग्लोबिन के लिए ज़्यादा जगह।",
+    "कौन सी कोशिकाएँ रोगाणुओं को घेरकर पचाती हैं?",
+    "कुछ सफेद रक्त कोशिकाएँ।",
+  ],
+  "ta-IN": [
+    "முதிர்ந்த சிவப்பு இரத்த அணுவில் உட்கரு இல்லாததால் என்ன பயன்?",
+    "ஹீமோகுளோபினுக்கு அதிக இடம்.",
+    "எந்த அணுக்கள் கிருமிகளைச் சூழ்ந்து செரிக்கின்றன?",
+    "சில வெள்ளை இரத்த அணுக்கள்.",
+  ],
+  "kn-IN": [
+    "ಪ್ರಬುದ್ಧ ಕೆಂಪು ರಕ್ತಕಣದಲ್ಲಿ ಕೋಶಕೇಂದ್ರ ಇಲ್ಲದಿರುವ ಪ್ರಯೋಜನವೇನು?",
+    "ಹಿಮೋಗ್ಲೋಬಿನ್‌ಗೆ ಹೆಚ್ಚು ಜಾಗ.",
+    "ಯಾವ ಕಣಗಳು ರೋಗಾಣುಗಳನ್ನು ಸುತ್ತುವರಿದು ಜೀರ್ಣಿಸುತ್ತವೆ?",
+    "ಕೆಲವು ಬಿಳಿ ರಕ್ತಕಣಗಳು.",
+  ],
+  "ml-IN": [
+    "മുതിർന്ന ചുവന്ന രക്താണുവിൽ ന്യൂക്ലിയസ് ഇല്ലാത്തതിന്റെ പ്രയോജനം എന്താണ്?",
+    "ഹീമോഗ്ലോബിന് കൂടുതൽ സ്ഥലം.",
+    "രോഗാണുക്കളെ പൊതിഞ്ഞ് ദഹിപ്പിക്കുന്ന കോശങ്ങൾ ഏവ?",
+    "ചില വെളുത്ത രക്താണുക്കൾ.",
+  ],
+  "mr-IN": [
+    "परिपक्व लाल रक्तपेशीत केंद्रक नसल्याने काय फायदा होतो?",
+    "हिमोग्लोबिनसाठी अधिक जागा.",
+    "कोणत्या पेशी जंतूंना वेढून पचवतात?",
+    "काही पांढऱ्या रक्तपेशी.",
+  ],
+  "bn-IN": [
+    "পরিণত লোহিত রক্তকণিকায় নিউক্লিয়াস না থাকায় কী সুবিধা হয়?",
+    "হিমোগ্লোবিনের জন্য বেশি জায়গা।",
+    "কোন কোষ জীবাণু ঘিরে হজম করে?",
+    "কিছু শ্বেত রক্তকণিকা।",
+  ],
+  "gu-IN": [
+    "પરિપક્વ લાલ રક્તકણમાં કેન્દ્રક ન હોવાથી શું ફાયદો થાય છે?",
+    "હિમોગ્લોબિન માટે વધુ જગ્યા.",
+    "કયા કોષો જીવાણુઓને ઘેરીને પચાવે છે?",
+    "અમુક સફેદ રક્તકણો.",
+  ],
+  "pa-IN": [
+    "ਪਰਿਪੱਕ ਲਾਲ ਰਕਤਾਣੂ ਵਿੱਚ ਨਿਊਕਲੀਅਸ ਨਾ ਹੋਣ ਦਾ ਕੀ ਫਾਇਦਾ ਹੈ?",
+    "ਹੀਮੋਗਲੋਬਿਨ ਲਈ ਵੱਧ ਥਾਂ।",
+    "ਕਿਹੜੇ ਸੈੱਲ ਕੀਟਾਣੂਆਂ ਨੂੰ ਘੇਰ ਕੇ ਪਚਾਉਂਦੇ ਹਨ?",
+    "ਕੁਝ ਚਿੱਟੇ ਰਕਤਾਣੂ।",
+  ],
+  "od-IN": [
+    "ପରିପକ୍ୱ ଲାଲ ରକ୍ତ କଣିକାରେ ନ୍ୟଷ୍ଟି ନଥିଲେ କି ଲାଭ ହୁଏ?",
+    "ହିମୋଗ୍ଲୋବିନ ପାଇଁ ଅଧିକ ଜାଗା।",
+    "କେଉଁ କୋଷ ଜୀବାଣୁକୁ ଘେରି ହଜମ କରେ?",
+    "କିଛି ଧଳା ରକ୍ତ କଣିକା।",
+  ],
+};
+export function biologyPractice(lang, count = 5) {
+  const chapter = bodyville(lang);
+  const questions = chapter.questions?.slice() || sampleQuestions(chapter);
+  if (questions.length === 3) {
+    const [q, a, q2, a2] = extraBiology[lang];
+    questions.splice(
+      2,
+      0,
+      { question: q, answer: a },
+      { question: q2, answer: a2 },
+    );
+  }
+  return {
+    lang,
+    questions:
+      count === 3 ? [questions[0], questions[1], questions[4]] : questions,
+    facts: chapter.scenes.map((s) => s.meaning || s.excerpt),
+  };
+}
 export function localGrade(item, index, answer) {
+  if (
+    item.topic === "Biology" &&
+    item.questions?.length === 3 &&
+    index === 2 &&
+    ["en-IN", "te-IN"].includes(item.lang)
+  )
+    index = 4;
   if (item.topic === "Biology" && !["te-IN", "en-IN"].includes(item.lang)) {
     const clean = (value) =>
       value
@@ -118,7 +202,13 @@ export function localGrade(item, index, answer) {
         .replace(/[\s\p{P}\p{Cf}]/gu, "");
     return [
       item.questions[index].answer,
-      ["oxygen", "haemoglobin", "platelets"][index],
+      [
+        "oxygen",
+        "haemoglobin",
+        "more room for haemoglobin",
+        "some white blood cells",
+        "platelets",
+      ][item.questions.length === 3 && index === 2 ? 4 : index],
     ].some((term) => clean(answer) === clean(term));
   }
   const patterns = banks[item.topic][index].slice(4);
@@ -214,7 +304,7 @@ export function schedulePanel(item, btn, esc, today) {
       );
   return `<section class="tracker">
  <div class="tag">${t("Review schedule")}</div>
- <h3>${esc(item.label ? t(item.label) : item.title)} · ${plan.done} ${t("of 4 reviews done")}</h3>
+ <h3>${esc(item.readTitle || (item.label ? t(item.label) : item.title))} · ${plan.done} ${t("of 4 reviews done")}</h3>
  <div class="milestones">${intervals.map((d, i) => `<div class="${i < plan.done ? "complete" : ""}">${t("Day")} ${d}<small>${i < plan.done ? "✓ " + t("Done") : plan.dates[i]}</small></div>`).join("")}</div>
  <p>${next ? (next <= today ? t("Due now") : t("Next review") + " · " + next) : t("All four reviews complete")}${plan.missed.length ? " · " + plan.missed.length + " " + t("to revisit") : ""}</p>
  ${rewardMap(item, plan, esc)}${action}

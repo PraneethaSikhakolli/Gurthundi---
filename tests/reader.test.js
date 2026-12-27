@@ -38,6 +38,16 @@ test("Sarvam request flow with mock responses only", async (t) => {
     Response.json({ choices: [{ message: { content } }] });
   t.mock.method(globalThis, "fetch", async (url, opts) => {
     assert.equal(opts.headers["api-subscription-key"], "mock-key");
+    if (url.endsWith("/job/parse")) {
+      assert.equal(opts.body.get("file").type, "image/jpeg");
+      return Response.json({ job_id: "test" });
+    }
+    if (url.endsWith("/test/status"))
+      return Response.json({ status: "completed" });
+    if (url.endsWith("/test/results"))
+      return Response.json({
+        documents: [{ pages: [{ page_num: 1, blocks: [{ text: page }] }] }],
+      });
     if (url.endsWith("/speech-to-text")) {
       assert.equal(opts.body.get("language_code"), "te-IN");
       assert.equal(opts.body.get("model"), "saaras:v4");
@@ -45,11 +55,6 @@ test("Sarvam request flow with mock responses only", async (t) => {
     }
     const b = JSON.parse(opts.body);
     switch (b.model) {
-      case "gemma4":
-        assert.ok(
-          b.messages[0].content[1].image_url.url.startsWith("data:image/"),
-        );
-        return response(page);
       case "sarvam-105b":
         return response(
           JSON.stringify(
@@ -73,7 +78,9 @@ test("Sarvam request flow with mock responses only", async (t) => {
     }
   });
   const lang = "te-IN";
-  const { text } = await api("scan", { image: "data:image/jpeg;base64,YWJj" });
+  const { text } = await api("scan", {
+    image: "data:image/jpeg;base64,/9j/2Q==",
+  });
   assert.equal(text, page);
   const lesson = await api("lesson", { text, lang });
   assert.equal(lesson.answer, "చక్కెర");
@@ -121,4 +128,54 @@ test("each topic is taught separately and recall sees only the explanations", as
   const result = await api("lesson", { text, lang: "en-IN" });
   assert.equal(result.answer, paragraphs[1]);
   assert.equal(result.explanation, paragraphs.join("\n\n"));
+});
+
+import { splitSections } from "../public/js/input.js";
+import { parseDocument } from "../server/document.js";
+test("Document AI preserves reading order and rejects incomplete jobs", async (t) => {
+  const image = "data:application/pdf;base64,JVBERi0xLjQ=";
+  const pages = [
+    {
+      page_num: 2,
+      blocks: [
+        { layout_tag: "section-title", text: "Roots" },
+        { text: "Water enters here." },
+      ],
+    },
+    {
+      page_num: 1,
+      blocks: [
+        { reading_order: 2, text: "Leaves use light." },
+        { reading_order: 1, text: "Leaves" },
+      ],
+    },
+  ];
+  let status = "completed";
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    if (url.endsWith("parse")) {
+      assert.equal(opts.body.get("language"), "te-IN");
+      assert.equal(opts.body.get("file").type, "application/pdf");
+      return Response.json({ job_id: "sample" });
+    }
+    return Response.json(
+      url.endsWith("status") ? { status } : { documents: [{ pages }] },
+    );
+  });
+  assert.deepEqual(splitSections(await parseDocument(image, "te-IN", "key")), [
+    "Leaves\nLeaves use light.",
+    "Roots\nWater enters here.",
+  ]);
+  status = "partially_completed";
+  await assert.rejects(parseDocument(image, "te-IN", "key"), /pages/);
+  await assert.rejects(parseDocument(image.slice(0, -6), "te-IN", "key"));
+});
+test("Section selection keeps long excerpts within the generation budget", () => {
+  const text = "a".repeat(5999) + "🌱" + "b".repeat(6020);
+  const parts = splitSections(text);
+  assert.equal(parts.join(""), text);
+  assert.ok(parts.every((x) => x.length <= 6000 && x.isWellFormed()));
+  assert.deepEqual(splitSections("Chapter 1\nLeaves.\nChapter 2\nRoots."), [
+    "Chapter 1\nLeaves.",
+    "Chapter 2\nRoots.",
+  ]);
 });

@@ -181,8 +181,8 @@
   .characters {
     grid-template-columns: 1fr;
   }
-  .hero img {
-    width: 195px;
+  .hero .bookArt {
+    width: min(310px, 100%);
   }
   .hero {
     padding: 19px 0 14px;
@@ -469,5 +469,63 @@
   }
   .scene .num {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .storyTile .cover {
+    transform-origin: left;
+    transition: transform 280ms ease-out;
+  }
+  .storyTile:is(:hover, :focus-visible) .cover {
+    transform: perspective(180px) rotateY(-28deg) translateY(-3px);
+  }
+  .storyTile:active .cover {
+    transform: perspective(180px) rotateY(-45deg);
+  }
+  .steps .filled:not(:has(+ .filled)) {
+    transform-origin: left;
+    animation: fillStep 450ms ease-out;
+  }
+  .scene .meaning {
+    animation: markFact 390ms ease-out 190ms backwards;
+  }
+}
+@keyframes fillStep {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes markFact {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story[data-scene] .panorama {
+    animation: settle 0.42s ease-out backwards;
+  }
+  .story[data-scene] .scene {
+    animation: settle 0.38s ease-out 0.09s backwards;
+  }
+  .story[data-scene] .evidence {
+    animation: settle 0.4s ease-out 0.16s backwards;
+  }
+  .world.visible ol::before {
+    transform-origin: left;
+    animation: fillStep 0.95s ease-out backwards;
+  }
+  .world.visible li {
+    animation: settle 0.36s ease-out backwards;
+  }
+  .world.visible li:nth-child(2) {
+    animation-delay: 0.16s;
+  }
+  .world.visible li:nth-child(3) {
+    animation-delay: 0.32s;
+  }
+  .world.visible li:nth-child(4) {
+    animation-delay: 0.48s;
   }
 }

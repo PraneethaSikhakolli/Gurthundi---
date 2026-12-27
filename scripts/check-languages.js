@@ -24,8 +24,8 @@ for (const lang of requested.length ? requested : Object.keys(scripts)) {
     const lesson = await api("lesson", { lang, text: samples[1].text });
     for (const field of ["explanation", "question", "answer"])
       assert.match(lesson[field], scripts[lang]);
-    const { audio } = await api("listen", { lang, text: lesson.answer });
-    const { text: reply } = await api("voice", { lang, audio });
+    const { audio, mime } = await api("listen", { lang, text: lesson.answer });
+    const { text: reply } = await api("voice", { lang, audio, mime });
     assert.match(reply, scripts[lang]);
     const result = await api("grade", { lang, ...lesson, reply });
     assert.match(result.feedback, scripts[lang]);

@@ -3,16 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" as="image" href="/assets/book.jpg" />
     <title>Gurthundi · Read it, remember it forever</title>
     <link rel="icon" href="/assets/icon.svg" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/story.css" />
+    <link rel="stylesheet" href="/book.css" />
+    <link rel="stylesheet" href="/reading.css" />
   </head>
   <body>
     <header>
       <div class="bar">
         <button class="brand" data-do="home">
-          <img width="38" src="/assets/icon.svg" alt="" />Gurthundi
+          <img width="38" src="/assets/icon.svg" height="38" alt="" />Gurthundi
         </button>
         <nav></nav>
         <div class="tools">
@@ -29,7 +32,7 @@
       hidden
       type="file"
       id="photo"
-      accept="image/jpeg,image/png,image/webp"
+      accept=".pdf,.txt,.md,application/pdf,text/plain,image/jpeg,image/png,image/webp"
     />
     <input
       hidden

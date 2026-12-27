@@ -6,7 +6,7 @@
 
 Sarvam Year-End Hackathon · Resolution 01 · Read More Books
 
-Paste or scan a page. Read five illustrated scenes, listen, then explain the idea from memory or take a quiz. Story reviews return on days 1, 3, 7 and 14.
+Paste notes or upload a PDF, image, TXT or Markdown file. Choose a section or highlight an excerpt. Read five illustrated scenes, then explain the idea or take a quiz. Reviews return on days 1, 3, 7 and 14.
 
 ## Run locally
 
@@ -20,9 +20,9 @@ Try Bodyville without a key in any listed language. Read five scenes, answer the
 
 ## 10 Indian languages + English
 
-Change **Learn in** to switch navigation, Bodyville, quizzes and reviews. Saved chapters keep their language. The original passage stays visible alongside the translation.
+The header sets the website language. **Chapter language** sets the initial reading language. Switch **Slide text** while reading to update narration, questions, feedback and future reviews. Expand **Original passage** to check the source.
 
-Connect Sarvam for custom stories, Quick Explain, narration, dictation and answer feedback. Connected dictation sends recordings to Sarvam.
+PDFs can be up to 3 MB. Images and text files can be up to 10 MB. Use 80–6,000 characters per story. **Document language** is an optional OCR hint.
 
 | Language | Code | Example recall question from The Hidden Forest |
 | --- | --- | --- |
@@ -43,19 +43,19 @@ The check generates a lesson, reads its answer with Bulbul, transcribes it with 
 
 ## Try Telugu
 
-- Choose Telugu and upload a printed page or open **The Hidden Forest**.
-- Check scanned text, then listen to the explanation.
+- Set **Chapter language** to Telugu and upload a printed page or open **The Hidden Forest**.
+- Check the text, select **Quick Explain**, then listen.
 - Select **Test my recall** and listen to the question.
 - Speak for up to 90 seconds or type. Use **Add speech** to continue. Check the transcript before grading.
 - Retry a missed answer. A correct answer schedules reviews under **Recall**.
 
 | Feature | Sarvam integration |
 | --- | --- |
-| Page transcription | Token Factory · Gemma 4 |
+| PDF and image transcription | Sarvam Document AI |
 | Lessons and feedback | Sarvam 105B |
-| Everyday Telugu | Sarvam 105B directly |
+| Phonetic input | Sarvam Transliteration, with local spelling rules for Roman Telugu |
 | Other Indian language translations | Sarvam Translate |
-| Narration | Bulbul v3 |
+| Narration | Bulbul v4 Flash (Telugu), Bulbul v3 (fallback and other languages) |
 | Spoken answers | Saaras v4 |
 
 ## Privacy

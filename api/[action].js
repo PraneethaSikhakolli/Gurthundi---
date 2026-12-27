@@ -3,6 +3,9 @@ import { api, key } from "../server/sarvam.js";
 const calls = new Map();
 const actions = new Set([
   "scan",
+  "transliterate",
+  "slide",
+  "word",
   "story",
   "listen",
   "voice",
