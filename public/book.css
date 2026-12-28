@@ -59,15 +59,11 @@
   border: 1px solid var(--line);
   font-size: 12px;
 }
-.motionControl {
-  margin: 4px 12px 4px 0;
-}
 .gardenLink {
   border-radius: 12px;
 }
 :is(.bookNav, .demoLink, .choices) button,
-.gardenLink,
-.motionControl {
+.gardenLink {
   position: relative;
   filter: none;
   transition: none;
@@ -76,8 +72,7 @@
   .bookNav button,
   .demoLink button,
   .choices button,
-  .gardenLink,
-  .motionControl
+  .gardenLink
 )::after {
   content: "";
   position: absolute;
@@ -94,14 +89,12 @@
     .bookNav button,
     .demoLink button,
     .choices button,
-    .gardenLink,
-    .motionControl
+    .gardenLink
   ):is(:hover, :focus-visible)::after {
   opacity: 1;
 }
 :is(.bookNav, .demoLink, .choices) button:hover,
-.gardenLink:hover,
-.motionControl:hover {
+.gardenLink:hover {
   filter: none;
 }
 .bookArt {
@@ -178,16 +171,11 @@
     animation: sway 9s var(--flow) -2s infinite;
     transform-origin: -19px 55px;
   }
-  .bookArt.paused .bookFloat,
-  .bookArt.paused .bookFloat * {
-    animation-play-state: paused;
-  }
   :is(
     .bookNav button,
     .demoLink button,
     .choices button,
-    .gardenLink,
-    .motionControl
+    .gardenLink
   ) {
     transition: transform 270ms ease-out;
   }
@@ -195,8 +183,7 @@
     .bookNav button,
     .demoLink button,
     .choices button,
-    .gardenLink,
-    .motionControl
+    .gardenLink
   )::after {
     transition: opacity 270ms ease-out;
   }
@@ -204,8 +191,7 @@
       .bookNav button,
       .demoLink button,
       .choices button,
-      .gardenLink,
-      .motionControl
+      .gardenLink
     ):is(:hover, :focus-visible):enabled {
     transform: translateY(-2px) scale(1.014);
   }
@@ -213,14 +199,12 @@
       .bookNav button,
       .demoLink button,
       .choices button,
-      .gardenLink,
-      .motionControl
+      .gardenLink
     ):active:enabled {
     transform: translateY(1px) scale(0.985);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .motionControl,
   .birds,
   .sheet,
   .river {

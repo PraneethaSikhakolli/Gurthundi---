@@ -1,33 +1,11 @@
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { definitions, subjects } from "./book-art.js";
-import { setAmbientPaused } from "../ui/ambient.js";
 
 const names = Object.keys(subjects);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let current = 0,
-  opened = false,
-  paused = localStorage.bookPaused === "true";
-
-export function motionControl() {
-  return `<button type="button" class="secondary motionControl" data-do="toggleMotion">${t(paused ? "Play animation" : "Pause animation")}</button>`;
-}
-export function toggleMotion(button) {
-  paused = !paused;
-  localStorage.bookPaused = String(paused);
-  setAmbientPaused(paused);
-  if (paused) {
-    document.querySelector(".bookArt .hinge")?.remove();
-    document.querySelector(".bookArt .opening")?.classList.remove("opening");
-    document
-      .querySelectorAll(".bookArt .emerging")
-      .forEach((layer) => layer.classList.remove("emerging"));
-  }
-  document.querySelector(".bookArt")?.classList.toggle("paused", paused);
-  document.querySelectorAll('[data-do="toggleMotion"]').forEach((el) => {
-    el.textContent = t(paused ? "Play animation" : "Pause animation");
-  });
-}
+  opened = false;
 
 function plate() {
   const layers = subjects[names[current]]();
@@ -48,7 +26,6 @@ const paper = `<span class="hinge"><span class="sheet">
  </span></span>`;
 
 export function mountBook(root) {
-  root.classList.toggle("paused", paused);
   root.innerHTML = `<div class="spreadBook">
  <span class="bookFloat" aria-hidden="true">
  <svg viewBox="0 0 510 212">
@@ -86,7 +63,7 @@ export function mountBook(root) {
  <button class="forward" aria-label="${t("Next")}">${icon("right")}</button></div>`;
   const spread = root.querySelector(".spreadBook");
   const gallery = root.querySelector(".gallery");
-  if (!opened && !paused && !reduced.matches) {
+  if (!opened && !reduced.matches) {
     root.closest(".hero").classList.add("entering");
     spread.classList.add("opening");
     spread.onanimationend = spread.onanimationcancel = (event) => {
@@ -99,7 +76,7 @@ export function mountBook(root) {
     const label = root.querySelector(".bookNav b");
     label.getAnimations().forEach((a) => a.cancel());
     const name = t(names[current]);
-    if (paused || reduced.matches) label.textContent = name;
+    if (reduced.matches) label.textContent = name;
     else {
       const fade = label.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 235,
@@ -112,7 +89,7 @@ export function mountBook(root) {
     const old = gallery.lastElementChild;
     old.insertAdjacentHTML("afterend", plate());
     const next = gallery.lastElementChild;
-    if (paused || reduced.matches) {
+    if (reduced.matches) {
       gallery.querySelectorAll(".plate").forEach((p) => {
         if (p !== next) p.remove();
       });
@@ -152,7 +129,6 @@ export function mountBook(root) {
   spread.onpointerenter = (event) => {
     if (
       event.pointerType === "mouse" &&
-      !paused &&
       !reduced.matches &&
       !spread.matches(".opening") &&
       !spread.querySelector(".hinge")

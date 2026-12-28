@@ -61,7 +61,7 @@ import {
 } from "./story.js";
 import { recordAnswer, cancelRecording } from "../ui/recorder.js";
 import { narrationRate } from "./audio.js";
-import { mountBook, motionControl, toggleMotion } from "./book.js";
+import { mountBook } from "./book.js";
 import { mountAmbient, celebrate, isAmbientPaused } from "../ui/ambient.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
@@ -215,13 +215,7 @@ function frame() {
         ? t("Powered by Sarvam AI")
         : t("Local practice · Connect Sarvam AI"),
     ) +
-    btn("health", "API health") +
-    btn(
-      "toggleMotion",
-      isAmbientPaused() ? "Play animation" : "Pause animation",
-      "",
-      "ambientToggle",
-    );
+    btn("health", "API health");
 }
 
 const steps = [
@@ -1715,7 +1709,6 @@ const handlers = {
     list("library");
   },
   close: () => modal.close(),
-  toggleMotion,
   help: async () => {
     await status();
     openDialog(
@@ -1736,7 +1729,6 @@ const handlers = {
         "</p>" +
         '<div class="actions helpActions">' +
         btn("health", "API health") +
-        motionControl() +
         btn("close", "Got it", "", "primary") +
         "</div>",
     );

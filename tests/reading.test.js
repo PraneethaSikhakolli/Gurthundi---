@@ -138,3 +138,12 @@ test("Section arrows share a right-hand group with accessible labels", () => {
   assert.doesNotMatch(sectionNav(0, 3), /earlier/);
   assert.match(sectionNav(2, 3), /Finish & recall/);
 });
+
+test("Ambient motion follows the OS even if a legacy pause preference exists",async(t)=>{
+ const preference={matches:false};
+ globalThis.matchMedia=()=>preference; t.after(()=>{delete globalThis.matchMedia});
+ const {isAmbientPaused}=await import("../public/ui/ambient.js");
+ assert.equal(isAmbientPaused(),false);
+ preference.matches=true;
+ assert.equal(isAmbientPaused(),true);
+});

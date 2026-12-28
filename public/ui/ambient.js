@@ -7,7 +7,6 @@ const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 const GLYPHS = ["అ", "अ", "அ", "ಕ", "অ", "ગ", "ਪ", "ଓ", "A", "✦", "✧"];
 const LEAF_COLORS = ["#5f9d7d", "#8ab88b", "#d99b52", "#c87a4b", "#a7c496"];
 
-let paused = localStorage.bookPaused === "true";
 let canvas, ctx, width = 0, height = 0, dpr = 1, raf = 0, lastTime = 0;
 let particles = [];
 let bursts = [];
@@ -16,21 +15,7 @@ let scrollBar;
 let mounted = false;
 
 export function isAmbientPaused() {
-  return paused || REDUCED.matches;
-}
-
-export function setAmbientPaused(next) {
-  paused = Boolean(next);
-  document.documentElement.classList.toggle("motion-paused", isAmbientPaused());
-  if (isAmbientPaused()) {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    if (ctx) ctx.clearRect(0, 0, width, height);
-    bursts = [];
-  } else {
-    resize();
-    startLoop();
-  }
+  return REDUCED.matches;
 }
 
 function makeAmbientParticle(randomY = true) {

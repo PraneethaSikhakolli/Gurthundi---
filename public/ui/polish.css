@@ -803,21 +803,7 @@ dialog button:focus-visible {
 }
 
 /* ── Quick Footer Motion Toggle Button ── */
-.ambientToggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--soft);
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-}
 
-.ambientToggle:hover {
-  border-color: var(--line);
-  background: rgba(255, 254, 249, 0.85);
-}
 
 /* ── Respect Reduced Motion Everywhere ── */
 html.motion-paused .hero h1 em,
