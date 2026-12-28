@@ -244,3 +244,26 @@ footer button + button {
 #input .choices[hidden] {
   display: none;
 }
+
+.pagePick {
+  display: grid;
+  gap: 16px;
+}
+.pagePick div {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pagePick div label {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+.pagePick input[type="number"] {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+  color: inherit;
+  border: 1px solid #a6bcad;
+  border-radius: 10px;
+}

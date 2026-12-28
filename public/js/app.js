@@ -1,10 +1,16 @@
+import { readPdf } from "../ui/pdf.js";
 import { db } from "../storage/library.js";
 import { metrics, dueCards } from "../domain/study.js";
 import { readings } from "../domain/samples.js";
 import { starters, focusView, makeReading } from "../ui/focus.js";
 import { deckBanner, deckRound } from "../ui/recall.js";
 import { manage } from "../ui/library.js";
-import { request, diagnostics, silence, play as playQuote } from "../ui/client.js";
+import {
+  request,
+  diagnostics,
+  silence,
+  play as playQuote,
+} from "../ui/client.js";
 import {
   progress,
   readFile,
@@ -298,7 +304,9 @@ function home() {
         "</span><strong>" +
         t("Upload a document or image") +
         "</strong><small>" +
-        "PDF ≤ 3 MB · 50 pages max (checked after extraction) · Images/TXT/MD ≤ 10 MB · 300,000 characters" +
+        "PDF ≤ 50 MB · " +
+        t("Select up to 20 pages") +
+        " · JPG/PNG/TXT/MD ≤ 10 MB" +
         `</small><details class="ocrHint"><summary>${t("Document language")} · ${t("Automatic")}</summary><select aria-label="${t("Document language")}" id="sourceLang"><option value="indic">${t("Automatic")}</option>${choices("")}</select></details><div class="actions">` +
         btn("browse", "Choose file", "file", "primary") +
         btn("snap", "Take photo", "camera", "secondary") +
@@ -1109,7 +1117,13 @@ function list(page) {
     for (const button of main.querySelectorAll("[data-quote]")) {
       button.onclick = async () => {
         try {
-          await playQuote(button.previousElementSibling.textContent, uiLang, api, speed, button);
+          await playQuote(
+            button.previousElementSibling.textContent,
+            uiLang,
+            api,
+            speed,
+            button,
+          );
         } catch {
           notify(t("Cannot play audio. Please retry."));
         }
@@ -1261,11 +1275,11 @@ async function scan(file) {
   busy = true;
   try {
     openDialog(progress(1));
-    if (!live && file.type === "application/pdf")
-      throw Error(
-        "PDF extraction needs a server key and network connection. Retry or paste text.",
-      );
-    const text = await readFile(file, $("#sourceLang")?.value || "indic", api);
+    const language = $("#sourceLang")?.value || "indic";
+    const text =
+      file.type === "application/pdf" || /\.pdf$/i.test(file.name)
+        ? await readPdf(file, language, api, modal, live)
+        : await readFile(file, language, api);
     if (!modal.open) return;
     modal.close();
     draft = originalText = text;

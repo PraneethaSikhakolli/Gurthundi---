@@ -13,30 +13,19 @@ export async function readFile(file, sourceLang, api) {
     return text.trim();
   }
   let image;
-  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-    if (file.size > 3000000) throw Error(t("Choose a smaller file."));
-    image = await new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () =>
-        resolve(r.result.replace(/^data:[^;]*;/, "data:application/pdf;"));
-      r.onerror = () => reject(r.error);
-      r.readAsDataURL(file);
-    });
-  } else {
-    const img = await createImageBitmap(file),
-      canvas = document.createElement("canvas"),
-      ratio = Math.min(1, 2000 / Math.max(img.width, img.height));
-    canvas.width = img.width * ratio;
-    canvas.height = img.height * ratio;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    img.close();
-    image = canvas.toDataURL("image/jpeg", 0.85);
-    if (image.length > 4000023) image = canvas.toDataURL("image/jpeg", 0.65);
-    if (image.length > 4000023) throw Error(t("Choose a smaller file."));
-  }
+  const img = await createImageBitmap(file),
+    canvas = document.createElement("canvas"),
+    ratio = Math.min(1, 2000 / Math.max(img.width, img.height));
+  canvas.width = img.width * ratio;
+  canvas.height = img.height * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  image = canvas.toDataURL("image/jpeg", 0.85);
+  if (image.length > 4000023) image = canvas.toDataURL("image/jpeg", 0.65);
+  if (image.length > 4000023) throw Error(t("Choose a smaller file."));
   return (await api("scan", { image, sourceLang })).text;
 }
 

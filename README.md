@@ -86,7 +86,7 @@ The last two commands use live credits. **API health** in the footer shows recen
 
 ## Limits and privacy
 
-- PDFs up to 3 MB and 50 pages. Page count is checked after extraction, which may incur charges. Images, TXT and MD up to 10 MB. Images are resized for the 3 MB request limit. Extracted text is limited to 300,000 characters. Choose up to 6,000 characters for an explanation or 80–6,000 for a story.
+- Open a PDF up to 50 MB locally. Choose 1–20 consecutive pages at a time. Embedded text stays on your device during extraction. For scans, enable Sarvam OCR to send one rendered image per selected page and incur charges. Cancel stops further pages. Use an unlocked PDF. Complex layouts may need corrections. npm installs the local PDF.js reader and worker automatically. Images, TXT and MD up to 10 MB. Images are resized for the 3 MB request limit. Extracted text is limited to 300,000 characters. Choose up to 6,000 characters for an explanation or 80–6,000 for a story.
 - Study data stays in the current browser. Use one editing tab. JSON backs up cards only. Site-data deletion and storage quotas can affect persistence.
 - Live features send the relevant text, file or recording to Sarvam. Local samples and saved gap cards support practice without a key. Browser dictation may use a separate speech service.
 - Server logs omit content and credentials. Caches and rate limits are per process. The in-memory cache uses a ten-minute validity period. Add shared rate limiting and access controls before opening a paid service to large classes.

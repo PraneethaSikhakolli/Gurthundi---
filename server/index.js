@@ -4,6 +4,8 @@ import { route } from "./route.js";
 
 const files = new Set([
   "/index.html",
+  "/pdf/pdf.js",
+  "/pdf/pdf.worker.js",
   "/js/app.js",
   "/js/input.js",
   "/js/book.js",

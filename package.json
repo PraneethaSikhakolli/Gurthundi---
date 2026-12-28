@@ -6,13 +6,15 @@
     "start": "node server/index.js",
     "smoke": "node --experimental-strip-types scripts/sarvam-smoke.ts",
     "test": "node --test",
-    "check:languages": "node scripts/check-languages.js"
+    "check:languages": "node scripts/check-languages.js",
+    "postinstall": "node server/pdf-assets.js"
   },
   "engines": {
     "node": ">=22.12"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",
+    "pdfjs-dist": "5.4.624",
     "tesseract.js": "^7.0.0"
   }
 }
