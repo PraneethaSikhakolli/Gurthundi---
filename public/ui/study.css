@@ -267,3 +267,72 @@ footer button + button {
   border: 1px solid #a6bcad;
   border-radius: 10px;
 }
+
+.roomStrip {
+  display: block;
+  margin: 10px auto;
+  color: var(--green);
+  border-radius: 30px;
+  padding: 8px 18px;
+  background: #eff4ea;
+}
+.roomStrip[hidden],
+body:has(.roomStrip:not([hidden])) .daily .roomOpen {
+  display: none;
+}
+.roomForm,
+.roomForm label,
+.friends {
+  display: grid;
+  gap: 12px;
+}
+.roomForm input {
+  font: inherit;
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #b9cebd;
+  border-radius: 12px;
+}
+.roomPanel {
+  overflow-wrap: anywhere;
+}
+.roomPanel [role="status"] {
+  min-height: 1.5em;
+  font-size: 14px;
+}
+.invite,
+.friend {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.invite code {
+  font-size: 18px;
+  user-select: all;
+  letter-spacing: 0.07em;
+}
+.friends {
+  margin: 18px 0;
+}
+.friend {
+  padding: 12px;
+  border-radius: 14px;
+  background: #edf4e9;
+}
+.friend svg {
+  width: 44px;
+  height: 44px;
+}
+.friend div {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 135px;
+  min-width: 0;
+}
+.friend progress {
+  width: 100%;
+  accent-color: var(--green);
+  height: 8px;
+}

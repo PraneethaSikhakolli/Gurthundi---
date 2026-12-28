@@ -1,8 +1,10 @@
+import { room } from "./rooms.js";
 import { validResponse } from "../public/domain/contracts.js";
 import { api, key } from "./sarvam.js";
 import { context, failure, httpError } from "../providers/sarvam/client.js";
 const calls = new Map();
 const actions = new Set([
+  "room",
   "scan",
   "transliterate",
   "slide",
@@ -47,6 +49,11 @@ export async function route(req, local = false) {
     const usage = calls.get(ip) || { count: 0, until: now + 60000 };
     calls.set(ip, usage);
     if (++usage.count > 35) throw httpError(429);
+    if (action === "room")
+      return {
+        status: 200,
+        body: { ...(await room(req.body)), requestId: id },
+      };
     if (!local && !key()) throw httpError(401);
     const data = await context.run({ id, events }, () => api(action, req.body));
     if (!validResponse(action, data)) throw httpError(502);

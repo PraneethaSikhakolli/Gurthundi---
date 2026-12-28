@@ -157,7 +157,7 @@ export function readingBar(items, esc) {
  <div class="dailyGoal">${suggested > goal() ? `<small>Ready for ${suggested} min? Adjust your goal.</small>` : ""}<label>${t("Daily goal")} <select id="readGoal" aria-label="${t("Daily goal")}">${[5, 10, 15].map((n) => `<option value="${n}" ${goal() === n ? "selected" : ""}>${n} ${t("min")}</option>`).join("")}</select></label>
  <div><small>${t("Today")} · ${clock(ms)}</small><progress value="${ms}" max="${goal() * 60000}"></progress></div></div>
  ${last ? `<button class="continue" data-do="continueReading"><span>${t("Continue reading")}<b>${esc(last.title)} ${last.scenes ? " · " + (mark.slide + 1) + "/5" : ""}</b></span>${icon("right")}</button>` : ""}
- <button data-do="library" class="gardenLink">${garden(items)}<span>${t("Reading garden")}</span>${icon("right")}</button></section>`;
+ <button data-do="library" class="gardenLink">${garden(items)}<span>${t("Reading garden")}</span>${icon("right")}</button><button class="roomOpen secondary">${t("Study with friends")}</button></section>`;
 }
 export function readerTools(item, btn) {
   const atEnd = !item.scenes || item.slide === 4;

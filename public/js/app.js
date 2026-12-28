@@ -1,3 +1,4 @@
+import { setupRooms } from "../ui/rooms.js";
 import { readPdf } from "../ui/pdf.js";
 import { db } from "../storage/library.js";
 import { metrics, dueCards } from "../domain/study.js";
@@ -1708,6 +1709,7 @@ document.onclick = async (e) => {
     b.disabled = false;
   }
 };
+setupRooms(notify);
 setLanguage(uiLang);
 await status();
 const sampleIndex = [

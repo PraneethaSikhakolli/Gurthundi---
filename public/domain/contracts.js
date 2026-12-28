@@ -12,6 +12,29 @@ const scene = (s) => text(s?.heading) && text(s?.body);
 export function validResponse(action, r) {
   if (!r || typeof r !== "object" || Array.isArray(r)) return false;
   switch (action) {
+    case "room":
+      return (
+        typeof r.code === "string" &&
+        /^[A-F0-9]{12}$/.test(r.code) &&
+        (r.token === undefined ||
+          (typeof r.token === "string" && /^[a-f0-9]{64}$/.test(r.token))) &&
+        Array.isArray(r.members) &&
+        r.members.length <= 8 &&
+        r.members.every(
+          (m) =>
+            text(m?.name) &&
+            typeof m.id === "string" &&
+            /^[a-f0-9]{24}$/.test(m.id) &&
+            typeof m.self === "boolean" &&
+            typeof m.cheered === "boolean" &&
+            Number.isInteger(m.cheers) &&
+            m.cheers >= 0 &&
+            [5, 10, 15].includes(m.goal) &&
+            Number.isInteger(m.seconds) &&
+            m.seconds >= 0 &&
+            m.seconds <= m.goal * 60,
+        )
+      );
     case "status":
       return typeof r.live === "boolean";
     case "voice":

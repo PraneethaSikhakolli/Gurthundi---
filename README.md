@@ -45,6 +45,14 @@ Start with the included science, editorial or computing readings. Bodyville is a
 - **Stories** have reviews on days 1, 3, 7 and 14 after first study, with missed questions returning the next day. Pin difficult facts for extra practice. **Quick Explain** uses days 1, 3 and 7. Demo reviews leave real dates unchanged.
 - **Manage cards** with Remove and Undo. Export CSV for spreadsheets or JSON to back up and restore cards. JSON import skips duplicates. **Clear Library** asks for confirmation and resets saved readings, cards, streaks and progress on this device.
 
+## Study with friends
+
+Open **Study with friends** near Daily goal. Pick a nickname, create a room and share its code privately. Friends enter their nickname and the code, then select **Join room**. Anyone with the code can join until the room fills or expires.
+
+- Up to eight readers can share their owl, daily goal progress and cheers. Active tabs check for updates about every 20 seconds. Each participant can cheer each friend once.
+- Return to reading with **Back**. Open the room strip to check progress. Refreshing the same tab keeps membership. Use **Leave room** before closing a tab to remove your entry.
+- Rooms expire 24 hours after creation. Expired records are inaccessible and deleted hourly. An empty room is deleted immediately. Closing a tab alone leaves the last progress visible until expiry. Shared progress is self-reported.
+
 ## Run locally
 
 Use Node.js 22.12 or newer and npm. From a fresh checkout run
@@ -58,6 +66,15 @@ npm start
 Set `SARVAM_API_KEY` in the server's `.env` for live features. Visit [localhost:4173](http://localhost:4173). If the port is occupied, use `PORT=4174 npm start`. Microphone access requires localhost or HTTPS.
 
 For Vercel, use the included `vercel.json` and set `SARVAM_API_KEY` as a server environment variable. Never put keys in client code or commit `.env`.
+
+### Optional Supabase setup
+
+Rooms use Supabase Postgres through the server. The rest of the app works without it.
+
+1. Use a separate Supabase project with the Data API enabled. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the server environment.
+2. Generate a random 32-byte secret for `ROOM_SERVER_KEY`. Keep the raw secret in the server environment only.
+3. Replace the two `ROOM_KEY_DIGEST` values in [the SQL setup](server/rooms.sql) with the SHA-256 hex digest of the raw secret string. Run the SQL once in the project SQL editor. It creates the table, restricts access with row-level security and schedules cleanup.
+4. Configure the same three variables in Vercel before deploying. Never commit the configured SQL or environment file.
 
 ## Verify
 
@@ -87,6 +104,6 @@ The last two commands use live credits. **API health** in the footer shows recen
 ## Limits and privacy
 
 - Open a PDF up to 50 MB locally. Choose 1–20 consecutive pages at a time. Embedded text stays on your device during extraction. For scans, enable Sarvam OCR to send one rendered image per selected page and incur charges. Cancel stops further pages. Use an unlocked PDF. Complex layouts may need corrections. npm installs the local PDF.js reader and worker automatically. Images, TXT and MD up to 10 MB. Images are resized for the 3 MB request limit. Extracted text is limited to 300,000 characters. Choose up to 6,000 characters for an explanation or 80–6,000 for a story.
-- Study data stays in the current browser. Use one editing tab. JSON backs up cards only. Site-data deletion and storage quotas can affect persistence.
+- Your readings, words and history stay in the current browser. Joining a room sends only room details, nickname, daily progress and cheers to the shared service. Use one editing tab. JSON backs up cards only. Site-data deletion and storage quotas can affect persistence.
 - Live features send the relevant text, file or recording to Sarvam. Local samples and saved gap cards support practice without a key. Browser dictation may use a separate speech service.
 - Server logs omit content and credentials. Caches and rate limits are per process. The in-memory cache uses a ten-minute validity period. Add shared rate limiting and access controls before opening a paid service to large classes.
