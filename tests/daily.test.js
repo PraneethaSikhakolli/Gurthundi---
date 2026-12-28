@@ -225,3 +225,38 @@ test("Only whole terms and phrases are marked and masked across scripts", () => 
   assert.equal(blank("जल  चक्र और जल चक्रवात", "जल चक्र"), "_____ और जल चक्रवात");
   assert.equal(termParts("C++ (C++)", "C++").length, 5);
 });
+
+import { whileSaving } from "../public/ui/focus.js";
+test("Save key idea releases its loading state after both success and failure", async () => {
+  const button = {
+    setAttribute(k, v) {
+      this[k] = v;
+    },
+    removeAttribute(k) {
+      delete this[k];
+    },
+  };
+  for (const failed of [true, false]) {
+    const task = whileSaving(button, async () => {
+      assert.equal(button["aria-busy"], "true");
+      assert.equal(button.disabled, true);
+      if (failed) throw Error("offline");
+    });
+    if (failed) await assert.rejects(task, /offline/);
+    else await task;
+    assert.equal(button.disabled, false);
+    assert.equal(button["aria-busy"], undefined);
+  }
+});
+test("Repeated saves retain the original word and review progress", () => {
+  const value = {
+    word: "evaporation",
+    sentence: "This evaporation takes energy.",
+    lang: "te-IN",
+    meaning: "ఆవిరి కావడం",
+  };
+  const initial = { ...newCard(value), due: "2027-01-15" };
+  let cards = [initial];
+  for (let i = 0; i < 4; i++) cards = saveCard(cards, newCard(value));
+  assert.deepEqual(cards, [initial]);
+});

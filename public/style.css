@@ -47,6 +47,9 @@ button:hover {
 }
 button:disabled {
   opacity: 0.55;
+  cursor: default;
+}
+button[aria-busy="true"] {
   cursor: wait;
 }
 svg {

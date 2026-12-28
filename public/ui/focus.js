@@ -65,6 +65,18 @@ export function recapFor(item, n, text, api) {
   return cache.get(key);
 }
 
+export async function whileSaving(button, save) {
+  if (button.disabled) return;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    await save();
+  } finally {
+    button.removeAttribute("aria-busy");
+    button.disabled = false;
+  }
+}
+
 export function focusView(item, env) {
   const {
     reader,
@@ -164,33 +176,33 @@ export function focusView(item, env) {
     }
   };
   const idea = $("#idea");
-  idea.onclick = async () => {
-    const output = $("#recapText");
-    idea.disabled = true;
-    try {
-      output.textContent = "Finding a key idea in this section…";
-      const { summary, anchor } = await recapFor(item, n, part, api);
-      if (!idea.isConnected) return;
-      const sentence = sentences(part).find((s) => s.includes(anchor));
-      if (!anchor || !sentence)
-        throw Error("Choose a key phrase directly in the text and save it.");
-      const card = newCard({
-        word: anchor,
-        sentence: sentence.trim(),
-        meaning: summary,
-        source: item.title,
-        readingId: item.id,
-        lang: item.lang,
-        kind: "concept",
-      });
-      db.patch({ cards: saveCard(db.data.cards, card) });
-      output.textContent = summary;
-      idea.textContent = "Saved to Recall";
-    } catch (e) {
-      idea.disabled = false;
-      output.textContent = e.message;
-    }
-  };
+  idea.onclick = () =>
+    whileSaving(idea, async () => {
+      const output = $("#recapText");
+
+      try {
+        output.textContent = "Finding a key idea in this section…";
+        const { summary, anchor } = await recapFor(item, n, part, api);
+        if (!idea.isConnected) return;
+        const sentence = sentences(part).find((s) => s.includes(anchor));
+        if (!anchor || !sentence)
+          throw Error("Choose a key phrase directly in the text and save it.");
+        const card = newCard({
+          word: anchor,
+          sentence: sentence.trim(),
+          meaning: summary,
+          source: item.title,
+          readingId: item.id,
+          lang: item.lang,
+          kind: "concept",
+        });
+        db.patch({ cards: saveCard(db.data.cards, card) });
+        output.textContent = summary;
+        idea.textContent = "Saved to Recall";
+      } catch (e) {
+        output.textContent = e.message;
+      }
+    });
   const recap = $("#recap");
   recap.onclick = async () => {
     if (recap.dataset.playing) {
