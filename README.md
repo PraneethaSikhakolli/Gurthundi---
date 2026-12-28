@@ -78,7 +78,7 @@ npm start
 
 Set `SARVAM_API_KEY` in the server's `.env` for live features. Visit [localhost:4173](http://localhost:4173). If the port is occupied, use `PORT=4174 npm start`. Microphone access requires localhost or HTTPS.
 
-For Vercel, use the included `vercel.json` and set `SARVAM_API_KEY` as a server environment variable. Never put keys in client code or commit `.env`.
+For Vercel, use the included `vercel.json` and set `SARVAM_API_KEY` as a server environment variable. Vercel copies the public site and generated PDF and EPUB scripts into `dist/` during deployment. Keep both generated directories out of Git. Never put keys in client code or commit `.env`.
 
 ### Optional Supabase setup
 

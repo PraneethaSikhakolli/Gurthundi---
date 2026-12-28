@@ -9,3 +9,4 @@ coverage/
 Gurthundi-*
 .vercel/
 public/pdf/
+dist/

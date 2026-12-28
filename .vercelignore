@@ -6,3 +6,5 @@ work
 *.log
 Gurthundi-*
 .DS_Store
+dist
+public/pdf
