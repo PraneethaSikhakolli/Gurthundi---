@@ -149,6 +149,7 @@ export async function chat(task, data, budget = 2200, retry = true) {
     requireResult(obj && typeof obj === "object" && !Array.isArray(obj));
     return obj;
   } catch (e) {
+    if (!retry && e instanceof SyntaxError) throw e;
     if (retry && e instanceof SyntaxError)
       return chat(task, data, budget, false);
     throw httpError(502);

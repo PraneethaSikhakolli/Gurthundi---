@@ -4,6 +4,14 @@ import { examples } from "../public/js/examples.js";
 import { checkStory, generateStory } from "../server/story.js";
 import { storyPage } from "../public/js/story.js";
 
+function verdict(rows) {
+  return {
+    checks: rows.map(({ source }) => ({
+      supported: true,
+      quote: source.slice(0, 15),
+    })),
+  };
+}
 for (const example of examples) {
   test(
     example.title + " has recurring characters and exact source excerpts",
@@ -36,8 +44,8 @@ test("A draft is checked, revised, and mapped to the original source in reading 
     },
     { bodies: scenes.map((s) => s.body) },
   ];
-  const story = await generateStory(text, "English", async () =>
-    replies.shift(),
+  const story = await generateStory(text, "English", async (_, data) =>
+    data.rows ? verdict(data.rows) : replies.shift(),
   );
   assert.equal(replies.length, 0);
   assert.equal(story.scenes[4].body, scenes[4].body);
@@ -66,9 +74,9 @@ test("Telugu edits retain the five linked scenes without fixed dialogue", async 
   ];
   const story = await generateStory(text, "Telugu", async (prompt, data) => {
     calls.push({ prompt, data });
-    return responses.shift();
+    return data.rows ? verdict(data.rows) : responses.shift();
   });
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.deepEqual(
     story.scenes.map((s) => s.body),
     scenes.map((s) => s.body),
@@ -85,6 +93,7 @@ test("A sample outline is opt-in and only applies to the exact reading", async (
     sample.text,
     "Telugu",
     async (_, input) => {
+      if (input.rows) return verdict(input.rows);
       calls.push(input);
       return calls.length === 1
         ? structuredClone(sample)
@@ -160,4 +169,45 @@ test("planner can route a non-study document to reading without drafting scenes"
   );
   assert.deepEqual(result, { reference: true });
   assert.equal(calls, 1);
+});
+
+test("Unsupported final paragraphs get one retry, then fail closed", async () => {
+  const sample = examples[0];
+  for (const recover of [false, true]) {
+    let attempts = 0;
+    const chat = async (_, data) => {
+      if (data.rows) {
+        const report = verdict(data.rows);
+        if (attempts === 1 || !recover) report.checks[1].supported = false;
+        return report;
+      }
+      if (data.bodies) return { bodies: data.bodies };
+      attempts++;
+      return structuredClone(sample);
+    };
+    const result = generateStory(sample.text, "English", chat, true);
+    if (recover) assert.equal((await result).scenes.length, 5);
+    else await assert.rejects(result, /verify all five/);
+    assert.equal(attempts, 2);
+  }
+});
+test("Placeholder headings and invented counts are rejected before publication", async () => {
+  const sample = examples[0];
+  let drafts = 0;
+  await assert.rejects(
+    generateStory(
+      sample.text,
+      "English",
+      async (_, data) => {
+        if (data.bodies) return { bodies: data.bodies };
+        const draft = structuredClone(sample);
+        if (++drafts === 1) draft.scenes[0].heading = "setback";
+        else draft.scenes[0].body += " Mercury has 42 moons.";
+        return draft;
+      },
+      true,
+    ),
+    /verify all five/,
+  );
+  assert.equal(drafts, 2);
 });

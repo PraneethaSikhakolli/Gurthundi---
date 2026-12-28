@@ -1,3 +1,5 @@
+import { verifyEvidence } from "./evidence.js";
+import { AppError } from "../providers/sarvam/client.js";
 import { examples } from "../public/js/examples.js";
 const valid = (s, max) => typeof s === "string" && s.trim() && s.length <= max;
 const normalize = (t) =>
@@ -7,7 +9,7 @@ const normalize = (t) =>
     .replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 export function checkStory(story, lines) {
-  const { title, setting, cast, scenes } = story;
+  const { title, setting, cast, scenes } = story ?? {};
   if (
     !valid(title, 160) ||
     !valid(setting, 260) ||
@@ -21,7 +23,7 @@ export function checkStory(story, lines) {
   const names = new Set();
   for (const c of cast) {
     if (
-      !valid(c.name, 60) ||
+      !valid(c?.name, 60) ||
       !valid(c.role, 180) ||
       !normalize(c.name) ||
       names.has(normalize(c.name))
@@ -31,9 +33,10 @@ export function checkStory(story, lines) {
   }
   for (const scene of scenes) {
     if (
-      !valid(scene.heading, 130) ||
+      !valid(scene?.heading, 130) ||
       !valid(scene.body, 950) ||
       !Number.isInteger(scene.line) ||
+      scene.line !== scenes.indexOf(scene) + 1 ||
       !lines[scene.line - 1]
     )
       throw Error(
@@ -126,6 +129,12 @@ export async function generateStory(text, language, chat, useOutline = false) {
   const evidence = sample
     ? sample.scenes.map((s) => s.excerpt)
     : selected.map((n) => lines[n - 1]);
+  if (new Set(evidence.map(normalize)).size !== 5)
+    throw new AppError(
+      "INVALID_INPUT",
+      422,
+      "Choose five different complete sentences for a story.",
+    );
   const premise = brief ?? { cast: plan.cast, outline: plan.outline };
   const style =
     language === "Telugu"
@@ -140,9 +149,13 @@ ${direction} Use the premise and exactly the given sequence of facts. Each scene
         instructions + correction,
         { premise, evidence },
         3500,
+        false,
       );
-      if (Array.isArray(result.scenes))
-        result.scenes.forEach((s, i) => (s.line = i + 1));
+      if (Array.isArray(result?.scenes))
+        result.scenes.forEach((s, i) => {
+          if (s && typeof s === "object" && s.line === undefined)
+            s.line = i + 1;
+        });
 
       const draft = checkStory(result, evidence);
       const localizeCast =
@@ -160,8 +173,9 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
           evidence,
         },
         3300,
+        false,
       );
-      if (!Array.isArray(edit.bodies) || edit.bodies.length !== 5)
+      if (!Array.isArray(edit?.bodies) || edit.bodies.length !== 5)
         throw Error("Each scene needs one paragraph.");
       if (
         localizeCast &&
@@ -170,9 +184,35 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
       )
         result.cast = edit.cast;
       result.scenes.forEach((s, i) => (s.body = edit.bodies[i]));
-      return checkStory(result, evidence);
+      const final = checkStory(result, evidence);
+      for (const scene of final.scenes) {
+        if (
+          /^(action|setback|choice|effect|resolution|scene ?[1-5])$/i.test(
+            scene.heading.trim(),
+          ) ||
+          (scene.body.match(/\d+/g) || []).some(
+            (n) => !(scene.excerpt.match(/\d+/g) || []).includes(n),
+          )
+        )
+          throw Error(
+            "Each scene needs a specific heading and only numbers from its own excerpt.",
+          );
+      }
+      await verifyEvidence(
+        final.scenes.map(({ excerpt, ...scene }) => ({
+          source: excerpt,
+          scene,
+          cast: final.cast,
+          title: final.title,
+        })),
+        language,
+        chat,
+        "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, and inconsistent cast identities.",
+      );
+      return final;
     } catch (error) {
       if (
+        error.code !== "UNVERIFIED" &&
         !(error instanceof SyntaxError) &&
         !/^Each |^Use 2|^Include both/.test(error.message)
       )
@@ -182,7 +222,11 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
         (error instanceof SyntaxError ? "" : error.message);
     }
   }
-  throw Error("The story was incomplete. Try again or open an example.");
+  throw new AppError(
+    "UNVERIFIED",
+    422,
+    "We couldn’t verify all five scenes against the passage. Choose five clear facts and try again.",
+  );
 }
 
 // Optional writing prompts for the three built-in readings only.
