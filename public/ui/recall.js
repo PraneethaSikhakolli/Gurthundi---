@@ -1,3 +1,4 @@
+import { t } from "../js/i18n.js";
 import { date } from "../js/core.js";
 import { dueCards, blank, reviewCard, sameAnswer } from "../domain/study.js";
 
@@ -89,6 +90,11 @@ export function deckRound(
         if (typeof grade.correct !== "boolean")
           throw Error("Couldn't check your answer. Retry.");
         const updated = reviewCard(card, grade.correct, all);
+        if (!all)
+          updated.reviews = [
+            ...(card.reviews || []),
+            { day: date(), right: Number(grade.correct), total: 1 },
+          ].slice(-30);
         const persist = (changes = {}) =>
           db.patch({
             ...changes,
@@ -106,6 +112,21 @@ export function deckRound(
         if (grade.correct) score++;
         result.innerHTML = `<aside class="meaning"><strong>${grade.correct ? "Got it" : "Review this"} · ${esc(card.word)}</strong>${esc(card.meaning)}<p>${esc(grade.feedback || "")}</p></aside>
      <div id="analogy"></div><div class="actions"><button class="primary" id="nextWord">${queue.length ? "Next card" : "Finish session"}</button><small>Next review · ${updated.due}</small></div>`;
+        if (!grade.correct && card.readingId) {
+          const book = db.data.reads.find((r) => r.id === card.readingId);
+          const scene = (
+            card.lang === book?.lang
+              ? book?.scenes
+              : book?.readLang === card.lang
+                ? book?.reading?.scenes
+                : null
+          )?.[card.sceneIndex];
+          if (scene)
+            $("#analogy").insertAdjacentHTML(
+              "beforebegin",
+              `<details class="memoryHook"><summary>${t("Memory hint")} · ${t("Scene")} ${card.sceneIndex + 1}</summary><b>${esc(scene.heading)}</b><p>${esc(scene.body)}</p></details>`,
+            );
+        }
         $("#nextWord").onclick = next;
         $("#nextWord").focus();
         const hint = $("#analogy");

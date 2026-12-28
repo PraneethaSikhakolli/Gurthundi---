@@ -8,7 +8,7 @@ Sarvam Year-End Hackathon · Resolution 01 · Read More Books
 
 ## Try it in a minute
 
-1. Select **Telugu** under **Chapter language** and choose **Try a 2-minute read**.
+1. Select **Telugu** under **Chapter language** and open **Try a sample → 2-min reads → How a city tree cools a street**.
 2. Tap **evaporation** in the tree article. Read its meaning in English and Telugu, hear the pronunciation and select **Save word**.
 3. Close the definition. Choose **Save key idea** or **Listen to recap**, then **Finish & recall**.
 4. Open **Review due cards**. Fill the gap in the original sentence or explain the idea by voice. Check the transcript before submitting.
@@ -16,7 +16,11 @@ Sarvam Year-End Hackathon · Resolution 01 · Read More Books
 
 ## Choose a reading mode
 
-Paste notes, take a photo, or upload a PDF, image, TXT or Markdown file. Check the extracted text. Select a section or highlight an excerpt to work on a smaller passage.
+Paste a passage, take a photo or upload study material. Pick a section or highlight an excerpt to study just that part.
+
+- **PDF** — Choose up to 20 pages. Gurthundi reads selectable text on your device and automatically sends pages that look scanned for recognition. Both can appear in one document.
+- **Images and notes** — Edit the cleaned text before studying. **Original extraction** keeps the unedited output available during editing. Check formulas and table columns against the original. Cleanup removes known scanner footers and converts HTML tables to rows with separators.
+- **EPUB** — Open the chapter shelf, choose a chapter and resume it later. **Across chapters** finds recurring terms and shows where they appear.
 
 | Mode | Best for | What you get |
 | --- | --- | --- |
@@ -25,7 +29,7 @@ Paste notes, take a photo, or upload a PDF, image, TXT or Markdown file. Check t
 | Create story | Passages with at least five distinct facts | Five illustrated scenes with recurring characters, a character key, source evidence, narration, retelling and a quiz |
 | Read document | Recognised personal or reference documents | A plain reader without creating a story or saving the document to the library |
 
-Start with the included science, editorial or computing readings. Bodyville is a ready-made biology story with local quizzes. Document classification is heuristic. Avoid uploading private documents.
+Under **Try a sample**, choose Stories, 2-min reads or Quick Explain. Start with the included science, editorial or computing readings. Bodyville is a ready-made biology story with local quizzes. Document classification is heuristic. Avoid uploading private documents.
 
 ## Language and audio
 
@@ -37,19 +41,28 @@ Start with the included science, editorial or computing readings. Bodyville is a
 ## Build a habit and review
 
 - **Daily goal** starts at 5 minutes. After three and seven consecutive reading days, Gurthundi suggests 10 and 15 minutes. A reading day requires one active minute. The timer pauses on hidden tabs, open dialogs or extended inactivity.
+- **Rescue read** offers a rotating two-minute sample when you have a streak and have read less than a minute today.
 - The owl beside the timer reads with you, sleeps when paused and suggests recall at five active minutes. Tap it to collapse or expand.
-- Resume from **Continue reading** on the home screen. **Library** includes bookmarks, subject filters, a reading garden and seven-day activity. Hover or focus a day to see its duration. Focus word totals count first completions of each section. Average span measures uninterrupted active reading segments.
+- Resume from **Continue reading** on the home screen. **Library** includes text search, bookmarks, subject filters, a reading garden and seven-day activity. Hover or focus a day to see its duration. Focus word totals count first completions of each section. Average span measures uninterrupted active reading segments.
 - In the garden, each active minute grows a sprout and each correct answer adds a flower, up to five of each per day. The foreground renews daily. Chapter trees stay.
 - **Reading badges** appear in Library after 3 and 7 consecutive days of at least one active minute each. Past streaks count even after a break. Badges come from the saved reading log and reset with Clear Library. Listen plays the quote in the website language using Bulbul and requires live access.
 - **Saved words and concepts** are due immediately. Successful reviews schedule the next one after 1, 3 and 7 days, then use an SM-2-style ease calculation. A miss restarts at one day. Two consecutive misses trigger a simpler analogy.
 - **Stories** have reviews on days 1, 3, 7 and 14 after first study, with missed questions returning the next day. Pin difficult facts for extra practice. **Quick Explain** uses days 1, 3 and 7. Demo reviews leave real dates unchanged.
 - **Manage cards** with Remove and Undo. Export CSV for spreadsheets or JSON to back up and restore cards. JSON import skips duplicates. **Clear Library** asks for confirmation and resets saved readings, cards, streaks and progress on this device.
 
+## Reading over time
+
+- EPUB chapters stay in this browser in reading order. The bookmark records your last opened chapter. Illustrations and book styling are omitted.
+- Save a word from a story. After a missed answer, revisit the scene for context. The Library chart shows accuracy over up to ten recent results and the next card review date when available. Existing cards without scene references cannot show a hint.
+- Share only material you can distribute. A story link contains all five cards in its URL. Anyone with the link can read them. Long links may be truncated by messaging apps.
+- The microphone waveform responds to your voice during recording. Sentence highlighting during generated narration is approximate. Use the help menu to pause animation. Gurthundi also respects reduced motion on your device.
+
 ## Study with friends
 
 Open **Study with friends** near Daily goal. Pick a nickname, create a room and share its code privately. Friends enter their nickname and the code, then select **Join room**. Anyone with the code can join until the room fills or expires.
 
-- Up to eight readers can share their owl, daily goal progress and cheers. Active tabs check for updates about every 20 seconds. Each participant can cheer each friend once.
+- Up to eight readers can share their owl, daily goal progress and cheers. Active tabs check for updates about every 15 seconds and more often during recall. Each participant can cheer each friend once.
+- Once two or more participants have all reached their goals, the room opens a shared 60-second recall round. Type or dictate a takeaway. Only select Share if everyone in the room can read it.
 - Return to reading with **Back**. Open the room strip to check progress. Refreshing the same tab keeps membership. Use **Leave room** before closing a tab to remove your entry.
 - Rooms expire 24 hours after creation. Expired records are inaccessible and deleted hourly. An empty room is deleted immediately. Closing a tab alone leaves the last progress visible until expiry. Shared progress is self-reported.
 
@@ -84,7 +97,7 @@ npm run smoke
 npm run check:languages -- te-IN
 ```
 
-The last two commands use live credits. **API health** in the footer shows recent request IDs, status and latency. Run its live transliteration check to verify connectivity. A configured key alone does not prove availability.
+The last two commands use live credits. **API health** in the help menu shows recent request IDs, status and latency. Run its live transliteration check to verify connectivity. A configured key alone does not prove availability.
 
 | Capability | Sarvam integration |
 | --- | --- |
@@ -97,13 +110,21 @@ The last two commands use live credits. **API health** in the footer shows recen
 ## Code map
 
 - `public/domain/` holds chunking, reading metrics, card scheduling, contracts and samples.
-- `public/storage/` migrates legacy data and stores a versioned browser snapshot.
+- `public/storage/` migrates legacy data and stores a versioned browser snapshot. EPUB chapters and reading positions use IndexedDB.
 - `public/ui/` contains Focus Reader, deck management, recall, recording and diagnostics. Story and lesson views remain in `public/js/`.
 - `api/[action].js` and the local Node server share `server/route.js`. Workflows in `server/` use `providers/sarvam/` for requests, retries, caching and errors.
 
 ## Limits and privacy
 
-- Open a PDF up to 50 MB locally. Choose 1–20 consecutive pages at a time. Embedded text stays on your device during extraction. For scans, enable Sarvam OCR to send one rendered image per selected page and incur charges. Cancel stops further pages. Use an unlocked PDF. Complex layouts may need corrections. npm installs the local PDF.js reader and worker automatically. Images, TXT and MD up to 10 MB. Images are resized for the 3 MB request limit. Extracted text is limited to 300,000 characters. Choose up to 6,000 characters for an explanation or 80–6,000 for a story.
-- Your readings, words and history stay in the current browser. Joining a room sends only room details, nickname, daily progress and cheers to the shared service. Use one editing tab. JSON backs up cards only. Site-data deletion and storage quotas can affect persistence.
+| Input | Limit |
+| --- | --- |
+| Unlocked PDF | 50 MB, 1–20 consecutive pages per selection |
+| Unlocked EPUB | 50 MB, 25 MB expanded markup total, 3 MB per markup file |
+| Image, TXT or Markdown | 10 MB. Images are resized for the 3 MB request limit |
+| Extracted PDF text | 300,000 characters |
+| Quick Explain or story | Up to 6,000 characters. Stories require at least 80 |
+
+- PDF detection is heuristic. Check pages with mixed images and text for omissions. Cancel stops subsequent pages. The install script prepares PDF.js and the EPUB decompressor locally.
+- Your readings, words and history stay in the current browser. Joining a room sends room details, nickname, daily progress, cheers and any takeaways you choose to share to the shared service. Use one editing tab. JSON backs up cards only. Site-data deletion and storage quotas can affect persistence.
 - Live features send the relevant text, file or recording to Sarvam. Local samples and saved gap cards support practice without a key. Browser dictation may use a separate speech service.
-- Server logs omit content and credentials. Caches and rate limits are per process. The in-memory cache uses a ten-minute validity period. Add shared rate limiting and access controls before opening a paid service to large classes.
+- Server logs omit content and credentials. Per-process limits allow 120 study requests and 360 room requests per IP per minute. The in-memory cache uses a ten-minute validity period. Add shared rate limiting and access controls before opening a paid service to large classes.

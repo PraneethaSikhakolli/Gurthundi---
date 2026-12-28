@@ -36,6 +36,14 @@ export function newCard(value, today = date()) {
     meaning: value.meaning,
     sentence: value.sentence || "",
     source: value.source || "",
+    ...(typeof value.readingId === "string" && value.readingId.length < 100
+      ? { readingId: value.readingId }
+      : {}),
+    ...(Number.isInteger(value.sceneIndex) &&
+    value.sceneIndex >= 0 &&
+    value.sceneIndex < 5
+      ? { sceneIndex: value.sceneIndex }
+      : {}),
     due: today,
     created: today,
   };

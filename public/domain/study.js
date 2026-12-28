@@ -1,3 +1,4 @@
+import { documentParts } from "./document.js";
 import { date } from "../js/core.js";
 
 export function wordCount(text) {
@@ -7,6 +8,26 @@ export function wordCount(text) {
 export function chunks(source) {
   const text = source.trim();
   if (!text) return [];
+  return documentParts(text).flatMap((block, i) => {
+    if (!block.trim()) return [];
+    if (!(i % 2)) return proseChunks(block.trim());
+    const tables = [];
+    let section = "",
+      count = 0;
+    for (const row of block.split("\n")) {
+      const size = wordCount(row);
+      if (section && count + size > 300) {
+        tables.push(section);
+        section = "";
+        count = 0;
+      }
+      section += (section ? "\n" : "") + row;
+      count += size;
+    }
+    return [...tables, section];
+  });
+}
+function proseChunks(text) {
   const words = [...text.matchAll(/\S+/gu)];
   const parts = [];
   let i = 0;
@@ -138,7 +159,8 @@ export function reviewCard(card, correct, practice = false, today = date()) {
 // Derive permanent achievements from the existing log, including pre-upgrade days.
 export function readingBadges(log) {
   const earned = [];
-  let previous, run = 0;
+  let previous,
+    run = 0;
   for (const day of Object.keys(log).sort()) {
     if (!(log[day]?.ms >= 60000)) continue;
     run = previous && shift(previous, 1) === day ? run + 1 : 1;

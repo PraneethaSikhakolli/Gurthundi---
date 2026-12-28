@@ -19,6 +19,7 @@ export function mountBuddy(meter) {
   button.type = "button";
   button.className = "bookOwl";
   button.setAttribute("aria-label", t("Reading buddy"));
+  button.setAttribute("data-hint", t("Reading buddy"));
   button.innerHTML = owlArt;
   const bubble = document.createElement("span");
   bubble.className = "owlNote";

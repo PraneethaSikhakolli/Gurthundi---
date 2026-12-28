@@ -46,9 +46,10 @@ export async function route(req, local = false) {
       : req.headers["x-real-ip"] || req.socket.remoteAddress;
     const now = Date.now();
     for (const [k, v] of calls) if (v.until <= now) calls.delete(k);
-    const usage = calls.get(ip) || { count: 0, until: now + 60000 };
-    calls.set(ip, usage);
-    if (++usage.count > 35) throw httpError(429);
+    const bucket = (action === "room" ? "room:" : "study:") + ip;
+    const usage = calls.get(bucket) || { count: 0, until: now + 60000 };
+    calls.set(bucket, usage);
+    if (++usage.count > (action === "room" ? 360 : 120)) throw httpError(429);
     if (action === "room")
       return {
         status: 200,

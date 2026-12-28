@@ -1,3 +1,4 @@
+import { allBooks,clearBooks } from "../storage/books.js";
 import { csv, importCards, removeCard } from "../storage/library.js";
 import { languages } from "../js/core.js";
 import { play } from "./client.js";
@@ -13,12 +14,15 @@ export function manage({
   refresh,
 }) {
   const root = document.querySelector(".reader");
-  root
-    .querySelector("h2")
-    .insertAdjacentHTML(
-      "afterend",
-      '<div class="deckTools"><button id="clearShelf">Clear Library</button></div>',
-    );
+  const title = root.querySelector("h2");
+  const head = document.createElement("div");
+  head.className = "libraryHead";
+  title.replaceWith(head);
+  head.append(title);
+  head.insertAdjacentHTML(
+    "beforeend",
+    '<div class="deckTools"><button id="clearShelf">Clear Library</button></div>',
+  );
   const box = document.createElement("section");
   box.className = "deck";
   root.querySelector(".report").after(box);
@@ -116,13 +120,15 @@ export function manage({
       notify(error.message);
     }
   };
-  root.querySelector("#clearShelf").onclick = () => {
+  root.querySelector("#clearShelf").onclick = async () => {
+    const books=await allBooks().catch(()=>[]);
     openDialog(
-      `<h2>Clear Library?</h2><p>Are you sure? This will delete ${db.data.reads.length} saved articles/books and ${db.data.cards.length} saved words or concepts. All reading progress, streaks and review schedules on this device will reset. Export your words first to keep them.</p><div class="actions"><button data-do="close" class="secondary">Cancel</button><button class="primary" id="confirmClear">Clear Library</button></div><p role="alert"></p>`,
+      `<h2>Clear Library?</h2><p>Are you sure? This will delete ${db.data.reads.length + books.length} saved articles/books and ${db.data.cards.length} saved words or concepts. All reading progress, streaks and review schedules on this device will reset. Export your words first to keep them.</p><div class="actions"><button data-do="close" class="secondary">Cancel</button><button class="primary" id="confirmClear">Clear Library</button></div><p role="alert"></p>`,
     );
-    modal.querySelector("#confirmClear").onclick = () => {
+    modal.querySelector("#confirmClear").onclick = async () => {
       try {
         db.clear();
+        if(books.length)await clearBooks();
         modal.close();
         refresh();
         notify("Library cleared.");

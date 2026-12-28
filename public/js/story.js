@@ -1,5 +1,34 @@
-import { t, websiteLanguage } from "./i18n.js";
+import { t } from "./i18n.js";
 import { illustration } from "./scenes.js";
+
+function coverArt({ topic, lang }) {
+  const designs = [
+    // History: ancient pillars & warm sun
+    `<rect width="56" height="70" fill="#f3dcb2"/><circle cx="37" cy="20" r="10" fill="#e69e4a" opacity=".8"/><path d="M0 49Q20 35 56 47V70H0Z" fill="#b99a74"/><path d="M12 52V32h5v20zm11 0V32h5v20zm11 0V32h5v20zm-24-21L26 22l16 9z" fill="#6f4b2c"/><path d="M9 52h34v3H9z" fill="#5b3a20"/>`,
+    // Telugu story: crescent & quill
+    `<rect width="56" height="70" fill="#c7e4d4"/><circle cx="28" cy="28" r="16" fill="#fff2ce"/><text x="28" y="34" text-anchor="middle" font-size="22" font-family="serif" fill="#135243">ఆ</text><path d="M0 53Q28 42 56 54V70H0Z" fill="#1f6653"/><path d="M14 60h28" stroke="#f0d592" stroke-width="1.6" stroke-linecap="round"/>`,
+    // Biology: red blood cells & vessel
+    `<rect width="56" height="70" fill="#f7d5ca"/><path d="M0 24Q28 12 56 26V48Q28 60 0 46Z" fill="#e89485"/><ellipse cx="22" cy="31" rx="11" ry="7" fill="#c33f3f" transform="rotate(-18 22 31)"/><ellipse cx="22" cy="31" rx="5" ry="2.5" fill="#912727" transform="rotate(-18 22 31)"/><ellipse cx="38" cy="40" rx="8" ry="5" fill="#d35045" transform="rotate(14 38 40)"/><circle cx="15" cy="18" r="4" fill="#84dce3"/>`,
+    // Computing/Networks: glowing nodes & packets
+    `<rect width="56" height="70" fill="#d2e3f2"/><path d="M12 20L30 34L44 18M30 34L17 52M30 34L44 50" stroke="#3c7399" stroke-width="2" fill="none"/><rect x="8" y="16" width="9" height="8" rx="1.5" fill="#efb24f" stroke="#244a69"/><rect x="39" y="14" width="9" height="8" rx="1.5" fill="#6cc2a7" stroke="#244a69"/><circle cx="30" cy="34" r="6" fill="#1e496e"/><circle cx="17" cy="52" r="4" fill="#4f99b8"/><circle cx="44" cy="50" r="4" fill="#e47c55"/>`,
+    // Telugu Biology
+    `<rect width="56" height="70" fill="#f7d5ca"/><ellipse cx="28" cy="27" rx="13" ry="8" fill="#c33f3f"/><ellipse cx="28" cy="27" rx="6" ry="3" fill="#912727"/><text x="28" y="57" text-anchor="middle" font-size="18" font-family="serif" fill="#7c2828">రక్తం</text>`,
+    // Telugu Networks
+    `<rect width="56" height="70" fill="#d2e3f2"/><path d="M12 24h32M28 16v18" stroke="#2a5a7f" stroke-width="2"/><circle cx="12" cy="24" r="5" fill="#efb24f"/><circle cx="44" cy="24" r="5" fill="#6cc2a7"/><circle cx="28" cy="16" r="5" fill="#e47c55"/><text x="28" y="56" text-anchor="middle" font-size="15" font-family="serif" fill="#1f4666">నెట్</text>`,
+  ];
+  const i =
+    topic === "Biology"
+      ? lang === "te-IN"
+        ? 4
+        : 2
+      : topic === "Computing"
+        ? lang === "te-IN"
+          ? 5
+          : 3
+        : Number(lang === "te-IN");
+  return `<svg viewBox="0 0 56 70" aria-hidden="true">${designs[i] || designs[0]}</svg>`;
+}
+
 export function storyShelf(examples, btn, icon, lang) {
   return `<section class="samples"><h2>${t("Explore story chapters")}</h2>
     <p class="muted">${t("Read a chapter or try the same passage with a different plot.")}</p>
@@ -9,7 +38,7 @@ export function storyShelf(examples, btn, icon, lang) {
         const local = s.lang === lang || s.topic === "Biology";
         return btn(
           s.topic === "Biology" ? "bodyville" : "story-" + i,
-          `<span class="cover" aria-hidden="true">${["Ⅰ", "ఆ", "✚", "⇄", "✚", "⇄"][i]}</span><span><span class="tag">${t(s.topic)}</span><b>${t(s.label)}</b><small>${local ? t("5 scenes") : t("Try this passage")}</small></span>${icon("right")}`,
+          `<span class="cover" aria-hidden="true">${coverArt(s)}</span><span><span class="tag">${t(s.topic)}</span><b>${t(s.label)}</b><small>${local ? t("5 scenes") : t("Try this passage")}</small></span>${icon("right")}`,
           "",
           "storyTile",
         );
@@ -60,7 +89,7 @@ export function storyContent(item, btn, esc) {
  ${item.cast.map((c) => `<p><b>${esc(c.name)}</b><br>${esc(c.role)}</p>`).join("")}
  </aside></div>
  <details><summary>${t("Original passage")}</summary>${source === excerpt ? "" : `<blockquote>${esc(excerpt)}</blockquote>`}<p>${esc(item.text)}</p></details>
- <details><summary>${t("Chapter options")}</summary><div class="actions">${btn("rewrite", "Try this passage", "text", "secondary")}${item.id ? btn("remove", "Remove from library", "", "muted") : ""}</div></details>`;
+ <details><summary>${t("Chapter options")}</summary><div class="actions">${btn("shareCards", "Share", "", "secondary")}${btn("rewrite", "Try this passage", "text", "secondary")}${item.id ? btn("remove", "Remove from library", "", "muted") : ""}</div></details>`;
 }
 const labels = {
   "en-IN": "That means",
@@ -84,7 +113,7 @@ export function meaningBlock(scene, lang, esc, showExcerpt = true) {
       : `<details><summary>Source excerpt</summary><p>${esc(excerpt)}</p></details>`;
   return (
     (fact
-      ? `<aside class="meaning"><strong>${labels[websiteLanguage] || labels["en-IN"]}</strong> ${esc(fact)}</aside>`
+      ? `<aside class="meaning"><strong>${labels[lang] || labels["en-IN"]}</strong> ${esc(fact)}</aside>`
       : "") + original
   );
 }

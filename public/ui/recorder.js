@@ -1,34 +1,39 @@
 import { wav, speechClips, appendSpeech } from "../js/audio.js";
 import { icon } from "../js/icons.js";
 import { t } from "../js/i18n.js";
-const $ = (s) => document.querySelector(s);
 let recording;
 export function cancelRecording() {
   recording?.cancel();
 }
-export async function recordAnswer(b, { stop, language, live, api, notify }) {
+export async function recordAnswer(
+  b,
+  { stop, language, live, api, notify, root = document },
+) {
   if (recording) {
     recording.finish();
     return;
   }
   stop();
+  const $ = (selector) => root.querySelector(selector);
   const area = $("textarea");
-  const info = $("#micStatus");
+  const info = $("[data-mic-status]") || $("#micStatus");
   const voiceLang = $("#voiceLang")?.value || language;
   const lockAnswer = (disabled) =>
-    document
+    root
       .querySelectorAll(
         '#gradeWord,#skipWord,#voiceLang,#gap,#explain,[data-do="check"],[data-do="compare"],[data-do="checkStory"],[data-do="passQuestion"]',
       )
       .forEach((el) => (el.disabled = disabled));
-  let tick, timeout;
+  let tick,
+    timeout,
+    cancelled = false;
   const clearTimers = () => {
     clearTimeout(timeout);
     clearInterval(tick);
   };
   const reset = () => {
     clearTimers();
-    if (!area.isConnected) return;
+    if (cancelled || !area.isConnected) return;
     recording = null;
     const listenButton = $('[data-do="listen"]');
     if (listenButton) listenButton.disabled = false;
@@ -52,7 +57,7 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
     rec.lang = voiceLang;
     rec.continuous = true;
     rec.onresult = (e) => {
-      if (!area.isConnected) return;
+      if (cancelled || !area.isConnected) return;
       for (let i = e.resultIndex; i < e.results.length; i++)
         if (e.results[i].isFinal)
           area.value = appendSpeech(area.value, e.results[i][0].transcript);
@@ -69,6 +74,7 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
     rec.start();
     recording = {
       cancel: () => {
+        cancelled = true;
         recording = null;
         clearTimers();
         rec.abort();
@@ -77,7 +83,11 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
     };
   } else {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const close = () => stream.getTracks().forEach((t) => t.stop());
+    let endWave;
+    const close = () => {
+      endWave?.();
+      stream.getTracks().forEach((t) => t.stop());
+    };
     if (!area.isConnected) {
       close();
       return;
@@ -95,7 +105,7 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
     rec.onstop = async () => {
       close();
       clearTimers();
-      if (!area.isConnected) return;
+      if (cancelled || !area.isConnected) return;
       b.disabled = true;
       b.textContent = t("Transcribing…");
       try {
@@ -105,7 +115,7 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
         );
         const clips = [...speechClips(decoded.getChannelData(0))];
         for (const [i, clip] of clips.entries()) {
-          if (!area.isConnected) return;
+          if (cancelled || !area.isConnected) return;
           info.textContent =
             t("Transcribing part") + " " + (i + 1) + "/" + clips.length;
           const result = await api("voice", {
@@ -128,8 +138,10 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
       close();
       throw error;
     }
+    endWave = meter(stream, b);
     recording = {
       cancel: () => {
+        cancelled = true;
         recording = null;
         clearTimers();
         close();
@@ -155,4 +167,44 @@ export async function recordAnswer(b, { stop, language, live, api, notify }) {
   if (listenButton) listenButton.disabled = true;
   lockAnswer(true);
   b.innerHTML = icon("stop") + t("Stop recording");
+}
+
+// Only sample a microphone stream already opened by the recorder.
+function meter(stream, button) {
+  if (
+    !window.AudioContext ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
+  let context;
+  try {
+    context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    context.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Uint8Array(analyser.frequencyBinCount);
+    const wave = document.createElement("span");
+    wave.className = "micWave";
+    wave.setAttribute("aria-hidden", "true");
+    wave.innerHTML = "<i></i>".repeat(10);
+    button.after(wave);
+    let frame;
+    function draw() {
+      analyser.getByteFrequencyData(samples);
+      [...wave.children].forEach(
+        (bar, i) =>
+          (bar.style.transform =
+            "scaleY(" + (0.12 + samples[1 + i * 2] / 300) + ")"),
+      );
+      frame = requestAnimationFrame(draw);
+    }
+    draw();
+    return () => {
+      cancelAnimationFrame(frame);
+      wave.remove();
+      context.close().catch(() => {});
+    };
+  } catch {
+    context?.close().catch(() => {});
+  }
 }

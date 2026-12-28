@@ -58,11 +58,11 @@ export async function play(text, lang, api, speed, button) {
   silence();
   const abort = new AbortController();
   controller = abort;
-  const label = button.textContent;
+  const label = [...button.childNodes];
   button.dataset.playing = "1";
   button.textContent = t("Cancel");
   const clear = () => {
-    button.textContent = label;
+    button.replaceChildren(...label);
     delete button.dataset.playing;
   };
   abort.signal.addEventListener("abort", clear, { once: true });

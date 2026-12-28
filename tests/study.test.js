@@ -176,7 +176,7 @@ test("The reader shows Hindi content under English labels and retains original e
       reading.includes("<blockquote>" + scene.meaning + "</blockquote>"),
     );
     assert.ok(reading.includes("Character key"));
-    assert.ok(reading.includes("That means"));
+    assert.ok(reading.includes("यानी…"));
     for (const { name, role } of chapter.cast)
       assert.ok(reading.includes(name) && reading.includes(role));
     assert.ok(original.includes(scene.excerpt));

@@ -43,7 +43,8 @@ async function store(method, query, data) {
 
 export async function room(input) {
   const { op, code, name, seconds, goal, target, token } = input || {};
-  if (!["create", "join", "sync", "leave", "cheer"].includes(op)) invalid();
+  if (!["create", "join", "sync", "leave", "cheer", "takeaway"].includes(op))
+    invalid();
   if (
     op !== "create" &&
     !/^[A-F0-9]{12}$/.test(typeof code === "string" ? code : "")
@@ -96,6 +97,30 @@ export async function room(input) {
       members = members.filter((m) => m !== me);
       change = true;
     }
+    // End the shared session when all readers have met their own daily goals.
+    let until = members.find((m) => m.until)?.until;
+    if (
+      !until &&
+      members.length >= 2 &&
+      members.every((m) => m.seconds === m.goal * 60)
+    ) {
+      until = Date.now() + 60000;
+      change = true;
+    }
+    if (until) for (const member of members) member.until = until;
+    if (op === "takeaway") {
+      if (
+        !until ||
+        Date.now() > until ||
+        me.note ||
+        typeof input.note !== "string" ||
+        !input.note.trim() ||
+        input.note.length > 240
+      )
+        invalid();
+      me.note = input.note.trim();
+      change = true;
+    }
     if (change) {
       const filter = query + "&revision=eq." + row.revision;
       const saved =
@@ -111,6 +136,7 @@ export async function room(input) {
     }
     return {
       code: key,
+      until: op === "leave" ? 0 : until || 0,
       ...(enter ? { token: secret } : {}),
       members:
         op === "leave"
@@ -118,6 +144,7 @@ export async function room(input) {
           : members.map((m) => ({
               id: m.id,
               name: m.name,
+              note: m.note || "",
               seconds: m.seconds,
               goal: m.goal,
               self: m === me,

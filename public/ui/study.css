@@ -336,3 +336,69 @@ body:has(.roomStrip:not([hidden])) .daily .roomOpen {
   accent-color: var(--green);
   height: 8px;
 }
+
+.documentReview {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+.documentReview details[open] {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.documentReview summary {
+  cursor: pointer;
+}
+.documentReview pre {
+  max-height: 29vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f9f4e9;
+  font:
+    400 15px/1.6 system-ui,
+    sans-serif;
+}
+#input #documentDraft {
+  min-height: clamp(220px, 42vh, 500px);
+  line-height: 1.6;
+}
+
+.tableScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tableScroll table {
+  border-collapse: collapse;
+  width: 100%;
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.tableScroll .token {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+.tableScroll td:not(:empty) {
+  min-width: 7em;
+}
+.tableScroll td {
+  padding: 10px;
+  border: 1px solid #cfded0;
+}
+.tableScroll tr:nth-child(odd) {
+  background: #eff5ec;
+}
+.tableScroll td:first-child {
+  font-weight: 600;
+}

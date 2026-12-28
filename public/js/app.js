@@ -1,3 +1,7 @@
+import { shareLink, sharedCards } from "../ui/share.js";
+import { importBook, chapterShelf, booksInLibrary } from "../ui/books.js";
+import { readAlong } from "../ui/read-along.js";
+import { cleanDocument } from "../domain/document.js";
 import { setupRooms } from "../ui/rooms.js";
 import { readPdf } from "../ui/pdf.js";
 import { db } from "../storage/library.js";
@@ -58,6 +62,7 @@ import {
 import { recordAnswer, cancelRecording } from "../ui/recorder.js";
 import { narrationRate } from "./audio.js";
 import { mountBook, motionControl, toggleMotion } from "./book.js";
+import { mountAmbient, celebrate, isAmbientPaused } from "../ui/ambient.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
 import {
@@ -92,6 +97,7 @@ let live = false,
   mode = "text",
   draft = "",
   originalText = "",
+  extraction = "",
   audio,
   narrationRequest,
   timer,
@@ -121,7 +127,10 @@ function notify(msg) {
   $("#toast").hidden = false;
   timer = setTimeout(() => ($("#toast").hidden = true), 6000);
 }
+let stopHighlight;
 function stop() {
+  stopHighlight?.();
+  stopHighlight = null;
   silence();
   narrationRequest?.abort();
   narrationRequest = undefined;
@@ -205,7 +214,14 @@ function frame() {
       live
         ? t("Powered by Sarvam AI")
         : t("Local practice · Connect Sarvam AI"),
-    ) + btn("health", "API health");
+    ) +
+    btn("health", "API health") +
+    btn(
+      "toggleMotion",
+      isAmbientPaused() ? "Play animation" : "Pause animation",
+      "",
+      "ambientToggle",
+    );
 }
 
 const steps = [
@@ -218,6 +234,7 @@ function guide() {
   return `<ol class="guide">${steps.map((step, i) => `<li><h2>${t(titles[i])}</h2><p>${t(step).replace(/^\p{N}+[.।]\s*/u, "")}</p></li>`).join("")}</ol>`;
 }
 
+let sampleTab = 0;
 function home() {
   tab = "home";
   frame();
@@ -236,7 +253,14 @@ function home() {
     ) +
     '</p><div class="demoLink">' +
     btn("begin", "Upload PDF or photo", "upload", "primary") +
-    btn("focusSample", "Try a 2-minute read", "book", "secondary") +
+    btn(
+      "focusSample",
+      metrics(db.data.log).streak && !(db.data.log[date()]?.ms >= 60000)
+        ? t("Rescue read") + " · 2 " + t("min")
+        : "Try a 2-minute read",
+      "book",
+      "secondary",
+    ) +
     "<small>" +
     t("10 Indian languages + English") +
     "</small></div></div>" +
@@ -260,9 +284,10 @@ function home() {
     '">' +
     choices(lang) +
     '</select></label></div><div id="input"></div></section>' +
-    starters() +
-    (items.length ? "" : guide() + readingBar(items, esc)) +
+    (items.length ? "" : readingBar(items, esc)) +
+    `<section class="sampleHub"><h2>${t("Try a sample")}</h2><div class="sampleTabs">${["Stories", "2-min reads", "Quick Explain"].map((key) => `<button type="button">${t(key)}</button>`).join("")}</div>` +
     storyShelf(examples, btn, icon, lang) +
+    starters() +
     '<section class="samples"><h2>' +
     t("Quick Explain samples") +
     '</h2><div class="grid">' +
@@ -282,7 +307,19 @@ function home() {
         ),
       )
       .join("") +
-    "</div></section>";
+    "</div></section></section>" +
+    (items.length ? "" : guide());
+  const tabs = [...main.querySelectorAll(".sampleTabs button")];
+  const panels = main.querySelectorAll(".sampleHub > section");
+  function chooseSample(index) {
+    sampleTab = index;
+    tabs.forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(index === i));
+      panels[i].hidden = i !== index;
+    });
+  }
+  tabs.forEach((button, i) => (button.onclick = () => chooseSample(i)));
+  chooseSample(sampleTab);
   $(".tools").insertAdjacentHTML(
     "afterbegin",
     `<label id="siteLang" title="${t("Website language")}">${icon("lang")}<select aria-label="${t("Website language")}">${choices(uiLang)}</select></label>`,
@@ -305,7 +342,7 @@ function home() {
         "</span><strong>" +
         t("Upload a document or image") +
         "</strong><small>" +
-        "PDF ≤ 50 MB · " +
+        "PDF / EPUB ≤ 50 MB · " +
         t("Select up to 20 pages") +
         " · JPG/PNG/TXT/MD ≤ 10 MB" +
         `</small><details class="ocrHint"><summary>${t("Document language")} · ${t("Automatic")}</summary><select aria-label="${t("Document language")}" id="sourceLang"><option value="indic">${t("Automatic")}</option>${choices("")}</select></details><div class="actions">` +
@@ -332,6 +369,17 @@ function home() {
         '</div></div><div id="storyStatus" role="status" hidden></div>';
   if ($("textarea")) {
     const area = $("textarea");
+    if (extraction) {
+      area.id = "documentDraft";
+      area.insertAdjacentHTML(
+        "beforebegin",
+        `<div class="documentReview">
+        <label for="documentDraft">${t("Edit before reading")}</label>
+        <details><summary>${t("Original extraction")}</summary><pre tabindex="0"></pre></details>
+      </div>`,
+      );
+      $(".documentReview pre").textContent = extraction;
+    }
     area.oninput = () => {
       draft = area.value;
       const known = examples.some((e) => e.text === draft.trim());
@@ -489,7 +537,7 @@ async function start(text, sample, selected = lang) {
     conversational: selected === "te-IN",
   };
   save();
-  draft = originalText = "";
+  extraction = draft = originalText = "";
   mode = "text";
   lesson();
 }
@@ -506,8 +554,7 @@ async function generate() {
     area.focus();
     return;
   }
-  const preview = $("#input > .progressNote");
-  if (preview) preview.hidden = true;
+
   note.innerHTML = progress(3);
   $("#sections").disabled = true;
   $("#excerpt").disabled = true;
@@ -521,6 +568,10 @@ async function generate() {
       handlers.reference();
       return;
     }
+    if (!isAmbientPaused()) {
+      note.innerHTML = `<div class="castDeal">${story.cast.map((c) => `<b>${esc(c.name)}</b>`).join("")}</div><div class="sceneDeal">${story.scenes.map((_, i) => `<i style="--i:${i}">${i + 1}</i>`).join("")}</div>`;
+      await new Promise((resolve) => setTimeout(resolve, 880));
+    }
     item = {
       ...story,
       useOutline,
@@ -530,7 +581,7 @@ async function generate() {
       created: date(),
     };
     showStory();
-    draft = originalText = "";
+    extraction = draft = originalText = "";
   } catch (error) {
     note.innerHTML =
       esc(error.message) +
@@ -541,7 +592,7 @@ async function generate() {
       demoButton(btn);
   } finally {
     area.readOnly = false;
-    if (preview) preview.hidden = false;
+
     if ($("#sections")) $("#sections").disabled = false;
     area.onselect?.();
     const select = $(".language select");
@@ -757,11 +808,23 @@ function roundResult() {
   reader(
     `<h2>${total - missed.length} / ${total} · ${t("Correct")}</h2><p>${missed.length ? practiceText("Missed questions come back tomorrow.") : item.latest.earned ? practiceText("Review complete!") : practiceText("Practice complete.")}</p>${scheduleView()}<div class="actions">${btn("readAgain", "Read again", "book", "secondary")}${btn("library", "Open library", "library", "secondary")}</div>`,
   );
+  if (total - missed.length > 0)
+    celebrate(innerWidth * 0.5, innerHeight * 0.3, 30);
 }
 
 function moveSlide(delta) {
   item.slide = Math.max(0, Math.min(4, (item.slide || 0) + delta));
   showStory();
+  if (!isAmbientPaused()) {
+    const story = $(".story");
+    story?.animate(
+      [
+        { opacity: 0, transform: "translateX(" + delta * 26 + "px)" },
+        { opacity: 1, transform: "translateX(0)" },
+      ],
+      { duration: 365, easing: "cubic-bezier(.2,.75,.28,1)" },
+    );
+  }
 }
 const slideCache = new WeakMap();
 let displayedChapter;
@@ -1109,12 +1172,18 @@ async function grade() {
       btn("lesson", "Read again", "book", "secondary") +
       "</div>",
   );
+  if (result.correct) celebrate(innerWidth * 0.5, innerHeight * 0.3, 28);
 }
 function list(page) {
   tab = page;
   frame();
   if (page === "library") {
     libraryView(main, items, esc);
+    const shelf = document.createElement("div");
+    main.querySelector(".personalShelf").before(shelf);
+    booksInLibrary(shelf, editDocument, notify)
+      .then((count) => (shelf.dataset.count = count))
+      .catch(() => {});
     for (const button of main.querySelectorAll("[data-quote]")) {
       button.onclick = async () => {
         try {
@@ -1151,6 +1220,35 @@ function list(page) {
   const rows = items
     .filter((i) => i.days?.length)
     .sort((a, b) => a.days[0].localeCompare(b.days[0]));
+  const hasPins = items.some((c) => c.pinned?.length);
+  const recallSvg = `<svg class="emptyArt" viewBox="0 0 160 112" aria-hidden="true">
+    <ellipse cx="80" cy="98" rx="52" ry="8" fill="#d9e7d9"/>
+    <rect x="28" y="34" width="66" height="50" rx="10" transform="rotate(-10 61 59)" fill="#fcebc2" stroke="#d4b375" stroke-width="1.5"/>
+    <rect x="54" y="26" width="70" height="54" rx="10" transform="rotate(6 89 53)" fill="#fffefa" stroke="#b9cebd" stroke-width="1.5"/>
+    <path d="M69 44h38M69 54h30M69 64h20" stroke="#7aa38e" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="118" cy="24" r="14" fill="#126252"/>
+    <path d="M112 24l4 4 8-8" fill="none" stroke="#fff3c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M25 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#e69e4a"/>
+    <circle cx="140" cy="70" r="3" fill="#e69e4a" opacity=".7"/>
+  </svg>`;
+  if (!db.data.cards.length && !rows.length && !hasPins) {
+    main.innerHTML =
+      '<section class="reader"><h2>' +
+      t("Recall schedule") +
+      '</h2><div class="recallEmpty">' +
+      recallSvg +
+      "<h3>" +
+      t("Save a word or key idea to start") +
+      "</h3><p>" +
+      t(
+        "Read a short passage, tap words to learn them, or complete a story quiz. Reviews return on days 1, 3, 7 and 14.",
+      ) +
+      '</p><div class="actions">' +
+      btn("focusSample", "Try a 2-minute read", "book", "primary") +
+      btn("bodyville", "Try Bodyville · Blood cells", "recall", "secondary") +
+      "</div></div></section>";
+    return;
+  }
   main.innerHTML =
     '<section class="reader">' +
     deckBanner(db.data.cards) +
@@ -1232,6 +1330,7 @@ async function listen(b) {
       "data:" + (data.mime || "audio/wav") + ";base64," + data.audio,
     );
     audio = clip;
+    stopHighlight = readAlong(source, speechLang, clip);
     clip.preservesPitch = true;
     clip.playbackRate = speed;
     clip.onended = () => {
@@ -1257,6 +1356,7 @@ async function listen(b) {
       );
     const u = new SpeechSynthesisUtterance(source);
     u.lang = speechLang;
+    stopHighlight = readAlong(source, speechLang, u);
     u.rate = speed;
     u.onend = () => {
       if (id === version) stop();
@@ -1269,25 +1369,38 @@ async function listen(b) {
     };
     speechSynthesis.speak(u);
   }
-  b.innerHTML = icon("stop") + t("Stop");
+  b.innerHTML =
+    '<span class="eqBars" aria-hidden="true"><i></i><i></i><i></i></span>' +
+    t("Stop");
+}
+function editDocument(text) {
+  if (modal.open) modal.close();
+  extraction = text;
+  draft = originalText = cleanDocument(text);
+  mode = "text";
+  home();
+  $("#documentDraft").focus({ preventScroll: true });
+  $("#input").scrollIntoView({ block: "start" });
 }
 async function scan(file) {
   if (!file || busy) return;
   busy = true;
   try {
     openDialog(progress(1));
+    if (/\.epub$/i.test(file.name) || file.type === "application/epub+zip") {
+      const book = await importBook(file);
+      if (!modal.open) return;
+      modal.innerHTML = `<button data-do="close" class="secondary">${t("Back")}</button>`;
+      chapterShelf(modal, book, editDocument, notify).open = true;
+      return;
+    }
     const language = $("#sourceLang")?.value || "indic";
     const text =
       file.type === "application/pdf" || /\.pdf$/i.test(file.name)
         ? await readPdf(file, language, api, modal, live)
         : await readFile(file, language, api);
     if (!modal.open) return;
-    modal.close();
-    draft = originalText = text;
-    mode = "text";
-    home();
-    $("#input").insertAdjacentHTML("afterbegin", progress(2));
-    $("textarea").focus();
+    editDocument(text);
   } catch (e) {
     modal.close();
     notify(
@@ -1366,6 +1479,7 @@ function showFocus() {
     finish() {
       finishReading(item);
       save();
+      celebrate(innerWidth * 0.5, innerHeight * 0.35, 32);
       list("recall");
     },
   });
@@ -1385,14 +1499,34 @@ function reviewWords(all) {
   });
 }
 const handlers = {
+  shareCards: async () => {
+    const link = shareLink(item);
+    if (link.length > 60000) throw Error(t("Choose a smaller file."));
+    openDialog(`<h2>${t("Share")} · ${t("5 scenes")}</h2><p>${t("Anyone with this link can read the five scenes.")}</p>
+      <input readonly id="storyLink"><div class="actions"><button id="copyStory" class="primary">${t("Copy link")}</button><button data-do="close">${t("Back")}</button></div>`);
+    $("#storyLink").value = link;
+    $("#copyStory").onclick = async (e) => {
+      try {
+        await navigator.clipboard.writeText(link);
+        e.target.textContent = "✓ " + t("Copy link");
+      } catch {
+        $("#storyLink").select();
+      }
+    };
+  },
   focusRead: () => {
     item = makeReading(draft.trim(), lang);
     save();
-    draft = originalText = "";
+    extraction = draft = originalText = "";
     showFocus();
   },
   focusSample: (b) => {
-    const i = Number(b.dataset.i || 0);
+    const i = Number(
+      b.dataset.i ??
+        (metrics(db.data.log).streak && !(db.data.log[date()]?.ms >= 60000)
+          ? Math.floor(Date.now() / 86400000) % readings.length
+          : 0),
+    );
     item =
       items.find((x) => x.id === "focus-" + i) ||
       makeReading(readings[i].text, lang, i);
@@ -1505,6 +1639,7 @@ const handlers = {
   },
   generate,
   rewrite: () => {
+    extraction = "";
     draft = originalText = item.text;
     lang = localStorage.chapterLanguage = item.lang;
     mode = "text";
@@ -1585,9 +1720,11 @@ const handlers = {
         " " +
         t("Your readings are saved in this browser.") +
         "</p>" +
+        '<div class="actions helpActions">' +
         btn("health", "API health") +
         motionControl() +
-        btn("close", "Got it", "", "primary"),
+        btn("close", "Got it", "", "primary") +
+        "</div>",
     );
   },
 };
@@ -1678,6 +1815,7 @@ document.onclick = async (e) => {
           !confirm(t("Try this passage") + "?")
         )
           return;
+        extraction = "";
         draft = originalText = chapter.text;
         mode = "text";
         home();
@@ -1709,7 +1847,8 @@ document.onclick = async (e) => {
     b.disabled = false;
   }
 };
-setupRooms(notify);
+setupRooms(notify, () => ({ stop, language: lang, live, api }));
+mountAmbient();
 setLanguage(uiLang);
 await status();
 const sampleIndex = [
@@ -1720,7 +1859,10 @@ const sampleIndex = [
   "blood-te",
   "packets-te",
 ].indexOf(location.hash.slice(1));
-if (location.hash === "#bodyville") {
+if (location.hash.startsWith("#cards=")) {
+  frame();
+  sharedCards(location.hash, main, home);
+} else if (location.hash === "#bodyville") {
   handlers.bodyville();
 } else if (sampleIndex >= 0) {
   item = examples[sampleIndex];

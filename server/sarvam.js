@@ -118,17 +118,28 @@ export async function api(action, b) {
     assert(
       context.includes(word) && /^[\p{L}\p{N}\p{M}\u200c\u200d-]+$/u.test(word),
     );
-    const index = context.indexOf(word);
+    const index = b.offset ?? context.indexOf(word);
+    assert(
+      Number.isInteger(index) && index >= 0 && context.startsWith(word, index),
+    );
     const language = languages[lang];
     const data = {
       word,
       context: context.slice(Math.max(0, index - 400), index + 480),
+      offset: Math.min(400, index),
+      sentence: [
+        ...new Intl.Segmenter("en", { granularity: "sentence" }).segment(
+          context,
+        ),
+      ]
+        .find((s) => s.index <= index && index < s.index + s.segment.length)
+        .segment.slice(0, 1200),
     };
     for (let attempt = 0; attempt < 2; attempt++) {
       const result = await chat(
         "Write only in " +
           language +
-          ". Explain the selected word in context in one simple sentence for a student. Return JSON with one string called meaning. " +
+          ". Explain the occurrence at the specified UTF-16 offset in context in one simple sentence for a student. Return JSON with one string called meaning. " +
           (attempt
             ? "The previous response used the wrong script. Use only the standard writing system for " +
               language +

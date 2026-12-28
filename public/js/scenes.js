@@ -131,7 +131,7 @@ function history(i, move) {
       circle(149, 57, 9, "#cf653c") +
       move(
         '<text font-family="Georgia" font-size="76" fill="#854328">?</text>',
-        [460, 5],
+        [460, 68],
         [380, 109],
       ),
     stage +
@@ -427,7 +427,13 @@ function diagram(item, i, move) {
       move(icon(left, 1), [164, 71], [270, 71], 0, 0.55) +
       move(icon(right, 2), [476, 71], [370, 71], 0, 0.55);
   } else {
-    art += move(lens, [210, 42], [471, 78], 0.1);
+    art +=
+      move(
+        '<circle r="47" fill="none" stroke="#e69734" stroke-width="4"/>',
+        [320, 70],
+        [510, 71],
+        0.08,
+      ) + move(lens, [285, 47], [501, 64], 0.16);
   }
   return art + caption(x, a) + caption(y, b);
 }
@@ -442,7 +448,7 @@ export function illustration(item, i, t) {
       t === undefined &&
       typeof window !== "undefined" &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    return `<g transform="translate(${(animate ? a : pos).join(" ")})">${animate ? `<animateTransform attributeName="transform" type="translate" from="${a.join(" ")}" to="${b.join(" ")}" dur="2.2s" begin="${delay * 4}s" fill="freeze"/>` : ""}${place(0, 0, art, k)}</g>`;
+    return `<g transform="translate(${(animate ? a : pos).join(" ")})">${animate ? `<animateTransform attributeName="transform" type="translate" from="${a.join(" ")}" to="${b.join(" ")}" dur="2.2s" calcMode="spline" keyTimes="0;1" keySplines=".35 0 .2 1" begin="${delay * 4}s" fill="freeze"/>` : ""}${place(0, 0, art, k)}</g>`;
   };
   let art, bg;
   if (/blood cell|haemoglobin|platelet/i.test(text)) {

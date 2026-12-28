@@ -18,11 +18,14 @@ export function validResponse(action, r) {
         /^[A-F0-9]{12}$/.test(r.code) &&
         (r.token === undefined ||
           (typeof r.token === "string" && /^[a-f0-9]{64}$/.test(r.token))) &&
+        (r.until === undefined || Number.isSafeInteger(r.until)) &&
         Array.isArray(r.members) &&
         r.members.length <= 8 &&
         r.members.every(
           (m) =>
             text(m?.name) &&
+            (m.note === undefined ||
+              (typeof m.note === "string" && m.note.length <= 240)) &&
             typeof m.id === "string" &&
             /^[a-f0-9]{24}$/.test(m.id) &&
             typeof m.self === "boolean" &&

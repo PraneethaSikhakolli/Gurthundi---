@@ -1,6 +1,6 @@
 import { mountBuddy } from "../ui/buddy.js";
 import { db, newCard, saveCard } from "../storage/library.js";
-import { metrics, evidence, readingBadges } from "../domain/study.js";
+import { metrics, readingBadges } from "../domain/study.js";
 import { convertButton } from "./input.js";
 import { date, languages, matchesScript } from "./core.js";
 import { t } from "./i18n.js";
@@ -137,6 +137,11 @@ export function recordAnswers(item, right, total) {
     d.right += right;
     d.total += total;
   });
+  if (total)
+    item.reviews = [
+      ...(item.reviews || []),
+      { day: date(), right, total },
+    ].slice(-30);
   if (right) item.recalled = true;
 }
 export function finishReading(item) {
@@ -229,19 +234,28 @@ export function growth(day) {
 // Today's foreground grows independently of the permanent chapter trees.
 function meadow(day) {
   const { sprouts, flowers } = growth(day);
-  return Array.from({ length: Math.max(sprouts, flowers) }, (_, i) =>
-    `<g transform="translate(${52 + i * 101} 143)">
+  return Array.from(
+    { length: Math.max(sprouts, flowers) },
+    (_, i) =>
+      `<g transform="translate(${52 + i * 101} 143)">
       ${i < sprouts ? '<path class="newLeaf" d="M0 0Q-19 0 -20 -15Q-4 -16 0 0Q4 -18 21 -16Q18 0 0 0" fill="#cbed91"/>' : ""}
-      ${i < flowers ? `<g class="blossom">
+      ${
+        i < flowers
+          ? `<g class="blossom">
         <path d="M0 0V-20" stroke="#205640" stroke-width="3"/>
         <path d="M0 -16C-19 -12 -14 -32 -5 -26C-6 -39 8 -37 6 -26C19 -31 16 -13 0 -16" fill="#fff1c5"/>
-        <circle cy="-23" r="4" fill="#ec873e"/></g>` : ""}
-    </g>`).join("");
+        <circle cy="-23" r="4" fill="#ec873e"/></g>`
+          : ""
+      }
+    </g>`,
+  ).join("");
 }
 function garden(items) {
   const group = items.slice(0, 5),
     leaves = Object.values(stats()).some((d) => d.reached);
-  return `<svg viewBox="0 0 510 152" aria-hidden="true"><circle cx="414" cy="40" r="28" fill="#ffcb78"/>
+  return `<svg viewBox="0 0 510 152" aria-hidden="true"><circle class="gardenSun" cx="414" cy="40" r="28" fill="#ffcb78"/>
+ <g class="gardenCloud" fill="#fffdf6" opacity=".78"><circle cx="108" cy="34" r="14"/><circle cx="124" cy="29" r="18"/><circle cx="142" cy="35" r="12"/><rect x="106" y="34" width="38" height="12" rx="6"/></g>
+ <g class="gardenCloud" style="animation-delay:-9s" fill="#fffdf6" opacity=".62"><circle cx="310" cy="24" r="10"/><circle cx="322" cy="20" r="13"/><circle cx="334" cy="25" r="9"/></g>
  <path d="M0 100Q125 26 275 85T510 62V152H0Z" fill="#b9d8bb"/>
  <path d="M0 98Q130 139 320 94T510 103V152H0Z" fill="#96c593"/>
  <path d="M0 123Q244 90 510 125V152H0Z" fill="#649e7d"/>
@@ -274,13 +288,16 @@ export function duration(ms, locale) {
 function badges() {
   const earned = readingBadges(stats());
   if (!earned.length) return "";
-  return `<section class="medals"><h3>${t("Reading badges")}</h3>${earned.map(days => {
-    const quote = days === 3
-      ? t("One page today makes tomorrow’s book shorter.")
-      : t("Close the book. Tell the idea in your own words.");
-    return `<div><b>${days} ${t("day streak")}</b><span>${quote}</span>
+  return `<section class="medals"><h3>${t("Reading badges")}</h3>${earned
+    .map((days) => {
+      const quote =
+        days === 3
+          ? t("One page today makes tomorrow’s book shorter.")
+          : t("Close the book. Tell the idea in your own words.");
+      return `<div><b>${days} ${t("day streak")}</b><span>${quote}</span>
       <button class="secondary" data-quote>${t("Listen")}</button></div>`;
-  }).join("")}</section>`;
+    })
+    .join("")}</section>`;
 }
 
 function report(items) {
@@ -305,13 +322,33 @@ function report(items) {
  <div class="week"><h3>${t("Last 7 days")}</h3><div class="bars">${days.map((d) => `<button class="dayBar" type="button" aria-label="${format.format(new Date(d.day + "T12:00:00"))} · ${duration(d.ms, locale)}"><i style="height:${d.ms ? Math.max(3, (d.ms / high) * 48) : 1}px"></i>${d.day.slice(8)}</button>`).join("")}</div>
  <div class="measures">${measures.map(([key, num]) => `<small>${t(key)} <b>${num}</b></small>`).join("")}</div></div></section>`;
 }
+function results(entry) {
+  const cards = db.data.cards.filter((c) => c.readingId === entry.id);
+  const rounds = [
+    ...(entry.reviews || []),
+    ...cards.flatMap((c) => c.reviews || []),
+  ]
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .slice(-10);
+  if (!rounds.length) return "";
+  const total = rounds.reduce((n, r) => n + r.total, 0);
+  const score = rounds.reduce((n, r) => n + r.right, 0);
+  const next = cards.map((c) => c.due).sort()[0];
+  const points = rounds.map((r, i) => [
+    5 + (i * 90) / Math.max(1, rounds.length - 1),
+    25 - (20 * r.right) / r.total,
+  ]);
+  return `<small>${t("Correct answers")} · ${score}/${total} (${Math.round((100 * score) / total)}%) ${next ? " · " + t("Review") + " " + next : ""}</small>
+ <svg class="resultsPlot" viewBox="0 0 100 30" aria-hidden="true"><polyline points="${points.join(" ")}" fill="none" stroke="currentColor" stroke-width="2"/>${points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="currentColor"/>`).join("")}</svg>`;
+}
 export function libraryView(main, items, esc) {
   main.innerHTML = `<section class="reader"><h2>${t("Your library")}</h2>${report(items)}${badges()}
- <div class="shelfFilter"><select id="subjectFilter" aria-label="${t("Subject")}"><option value="">${t("All subjects")}</option>${subjects.map((k) => `<option value="${k}">${t(k)}</option>`).join("")}</select>
+ <div class="shelfFilter"><input type="search" id="findBook" aria-label="${t("Search library")}" placeholder="${t("Search library")}"><select id="subjectFilter" aria-label="${t("Subject")}"><option value="">${t("All subjects")}</option>${subjects.map((k) => `<option value="${k}">${t(k)}</option>`).join("")}</select>
  <label><input id="onlyMarks" type="checkbox"> ${t("Bookmarks")}</label></div><div class="personalShelf"></div></section>`;
   for (const bar of main.querySelectorAll(".dayBar"))
     bar.onclick = () => bar.focus({ preventScroll: true });
   const filter = main.querySelector("#subjectFilter"),
+    search = main.querySelector("#findBook"),
     marked = main.querySelector("#onlyMarks");
   const render = () => {
     main.querySelector(".personalShelf").innerHTML =
@@ -319,16 +356,26 @@ export function libraryView(main, items, esc) {
         .map((entry, i) => {
           const subject = entry.subject || entry.topic || "Other";
           if (
+            (search.value.trim() &&
+              ![
+                entry.title,
+                entry.text,
+                entry.readTitle,
+                ...(entry.cast || []).map((c) => c.name),
+              ]
+                .join(" ")
+                .toLocaleLowerCase()
+                .includes(search.value.trim().toLocaleLowerCase())) ||
             (filter.value && filter.value !== subject) ||
             (marked.checked && entry.bookmark == null)
           )
             return "";
-          return `<button data-do="shelf-${i}" class="volume storyTile"><span class="cover">${icon("book")}</span><span><small>${t(subject)} · ${languages[entry.readLang || entry.lang]}</small><b>${esc(entry.readTitle || entry.title)}</b><small>${entry.run ? t("Resume quiz") : entry.finished ? "✓ " + t("Finished") : entry.scenes ? t("Scene") + " " + ((entry.bookmark ?? entry.slide ?? 0) + 1) + "/5" : entry.focus ? "Focus Reader" : t("Quick Explain")}</small></span>${entry.bookmark != null ? '<i class="ribbon"></i>' : ""}</button>`;
+          return `<button data-do="shelf-${i}" class="volume storyTile"><span class="cover">${icon("book")}</span><span><small>${t(subject)} · ${languages[entry.readLang || entry.lang]}</small><b>${esc(entry.readTitle || entry.title)}</b><small>${entry.run ? t("Resume quiz") : entry.finished ? "✓ " + t("Finished") : entry.scenes ? t("Scene") + " " + ((entry.bookmark ?? entry.slide ?? 0) + 1) + "/5" : entry.focus ? "Focus Reader" : t("Quick Explain")}</small>${results(entry)}</span>${entry.bookmark != null ? '<i class="ribbon"></i>' : ""}</button>`;
         })
         .join("") ||
       `<p>${t(marked.checked ? "No bookmarks yet." : "Start with a page or a sample reading.")}</p>`;
   };
-  filter.onchange = marked.onchange = render;
+  search.oninput = filter.onchange = marked.onchange = render;
   render();
 }
 export function bindSubject(item, save) {
@@ -379,12 +426,15 @@ function wordDialog(item, save, api, esc, live, view) {
   )
     .filter(Boolean)
     .join("\n")
-    .normalize("NFC");
-  const words = vocabulary(context);
+    .normalize("NFC")
+    .trim();
+  const words = [
+    ...context.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}\u200c\u200d-]*/gu),
+  ].filter((m) => m[0].length <= 80);
   const modal = document.querySelector("dialog");
   modal.innerHTML = `<h2>${t("Explain a word")}</h2><p>${t("Choose a word from the text.")}</p>
  <div class="wordSearch"><input type="text" maxlength="80" placeholder="${t("Explain a word")}" aria-label="${t("Explain a word")}">${convertButton(view.lang, live)}</div>
- <div class="wordPicker">${words.map((w, i) => `<button data-word="${i}">${esc(w)}</button>`).join("")}</div>
+ <div class="wordPicker">${words.map(([w], i) => `<button data-word="${i}">${esc(w)}</button>`).join("")}</div>
  <p class="definition" role="status"></p><div class="actions"><button class="primary" hidden id="saveWord">${t("Save word")}</button><button data-do="close">${t("Got it")}</button></div>`;
   const status = modal.querySelector('[role="status"]'),
     add = modal.querySelector("#saveWord");
@@ -407,13 +457,22 @@ function wordDialog(item, save, api, esc, live, view) {
   picker.onclick = async (e) => {
     const button = e.target.closest("[data-word]");
     if (!button || picker.inert) return;
-    const word = words[Number(button.dataset.word)];
+    const match = words[Number(button.dataset.word)];
+    const word = match[0],
+      offset = match.index;
+    const sentence = [
+      ...new Intl.Segmenter(view.lang, { granularity: "sentence" }).segment(
+        context,
+      ),
+    ]
+      .find((s) => s.index <= offset && offset < s.index + s.segment.length)
+      .segment.trim();
     const saved = db.data.cards.find(
       (w) =>
         w.kind !== "concept" &&
         w.word === word &&
         w.lang === view.lang &&
-        w.sentence === evidence(context, word),
+        w.sentence === sentence,
     );
     const known = matchesScript(saved?.meaning, view.lang) ? saved : null;
     add.hidden = true;
@@ -428,7 +487,8 @@ function wordDialog(item, save, api, esc, live, view) {
     status.textContent = t("Loading…");
     try {
       const { meaning } =
-        known || (await api("word", { lang: view.lang, word, context }));
+        known ||
+        (await api("word", { lang: view.lang, word, context, offset }));
       if (!picker.isConnected || !modal.open) return;
       if (!matchesScript(meaning, view.lang)) throw Error();
       if (saved && !known) {
@@ -448,8 +508,11 @@ function wordDialog(item, save, api, esc, live, view) {
                 word,
                 meaning,
                 lang: view.lang,
-                sentence: evidence(context, word),
+                sentence,
                 source: item.title,
+                ...(scene
+                  ? { sceneIndex: item.slide || 0, readingId: item.id }
+                  : {}),
               }),
             ),
           });

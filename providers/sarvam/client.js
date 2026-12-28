@@ -16,7 +16,7 @@ export const key = () =>
   (existsSync(".env") && parseEnv(readFileSync(".env", "utf8")).SARVAM_API_KEY);
 const messages = {
   AUTH: "Sarvam is not configured or the key was rejected. Contact the site owner.",
-  QUOTA: "Sarvam credits exhausted. Ask the site owner to refill them.",
+  QUOTA: "This feature is temporarily unavailable. Try again later.",
   RATE_LIMIT: "Too many requests. Wait a minute, then retry.",
   INVALID_INPUT: "Check the input and try again.",
   UPSTREAM_UNAVAILABLE:

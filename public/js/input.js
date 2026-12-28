@@ -1,6 +1,9 @@
+import { documentParts } from "../domain/document.js";
 import { t } from "./i18n.js";
 import { nativeNames, inputScript } from "./core.js";
 export function progress(step) {
+  if (step === 3)
+    return `<div class="planning">${t("Sarvam is choosing a cast and writing five connected scenes…")}<div class="sceneDeal" aria-hidden="true">${Array.from({ length: 5 }, (_, i) => `<i style="--i:${i}">${i + 1}</i>`).join("")}</div></div>`;
   return `<div class="progressNote"><span>${step} / 3 · ${t(["Reading your page…", "Check the extracted text before starting.", "Sarvam is choosing a cast and writing five connected scenes…"][step - 1])}</span><div aria-hidden="true">${[1, 2, 3].map((n) => `<i class="${n < step ? "done" : n === step ? "working" : ""}"></i>`).join("")}</div></div>`;
 }
 export async function readFile(file, sourceLang, api) {
@@ -32,14 +35,21 @@ export async function readFile(file, sourceLang, api) {
 // Slice the original, never regenerate or paraphrase evidence.
 export function splitSections(text) {
   const parts = [];
-  const blocks = text.split(
-    /\n[ \t\r]*\n|\n(?=[ \t]*(?:#{1,5}\s|chapter\s|section\s|[^\n.!?।]{2,75}\n))/iu,
+  const blocks = documentParts(text).flatMap((part, i) =>
+    i % 2
+      ? part
+      : part.split(
+          /\n[ \t\r]*\n|\n(?=[ \t]*(?:#{1,5}\s|chapter\s|section\s|[^\n.!?।]{2,75}\n))/iu,
+        ),
   );
   for (let block of blocks) {
     block = block.trim();
     while (block.length > 6000) {
-      let cut = block.slice(0, 6000).search(/\s+\S*$/);
-      if (cut < 3000)
+      const head = block.slice(0, 6000);
+      let cut = block.startsWith("|")
+        ? head.lastIndexOf("\n")
+        : head.search(/\s+\S*$/);
+      if (cut < 1 || (!block.startsWith("|") && cut < 3000))
         cut =
           block.charCodeAt(5999) >= 0xd800 && block.charCodeAt(5999) <= 0xdbff
             ? 5999
@@ -54,31 +64,42 @@ export function splitSections(text) {
 export function sectionPicker(area, original, remember) {
   const select = document.querySelector("#sections"),
     excerpt = document.querySelector("#excerpt");
+  let offset = Math.max(0, original.indexOf(area.value)),
+    previous = area.value;
   function refresh() {
     const parts = splitSections(original);
     select.hidden = parts.length < 2 && area.value === original;
     const options = [new Option(t("Full text"), original)];
-    if (parts.length > 1)
-      for (const [i, part] of parts.entries())
-        options.push(new Option(i + 1 + " · " + part.slice(0, 55), part));
+    let cursor = 0;
+    if (parts.length > 1) {
+      for (const [i, part] of parts.entries()) {
+        const option = new Option(i + 1 + " · " + part.slice(0, 55), part);
+        const start = original.indexOf(part, cursor);
+        option.dataset.offset = start;
+        cursor = start + part.length;
+        options.push(option);
+      }
+    }
     select.replaceChildren(...options);
     select.value = area.value;
     if (select.selectedIndex < 0)
       select.add(new Option(t("Selected excerpt"), area.value, false, true));
   }
-  function apply(text) {
-    area.value = text;
+  function apply(text, start) {
+    offset = start;
+    previous = area.value = text;
     area.dispatchEvent(new Event("input"));
     area.focus();
   }
-  select.onchange = () => apply(select.value);
+  select.onchange = () =>
+    apply(select.value, Number(select.selectedOptions[0].dataset.offset || 0));
   excerpt.onclick = () => {
     const text = area.value
       .slice(area.selectionStart, area.selectionEnd)
       .trim();
     if (text) {
       select.selectedIndex = -1;
-      apply(text);
+      apply(text, offset + area.value.indexOf(text, area.selectionStart));
       refresh();
     }
   };
@@ -88,22 +109,27 @@ export function sectionPicker(area, original, remember) {
   area.onselect = area.onkeyup = area.onpointerup = update;
   area.addEventListener("input", (e) => {
     update();
-    if (!e.isTrusted) {
-      if (select.selectedIndex === 0 && select.value !== area.value) {
-        original = area.value;
-        remember(original);
-        refresh();
-      }
-      return;
-    }
+    if (area.value === previous) return;
     if (
+      area.id === "documentDraft" &&
+      previous &&
+      original.slice(offset, offset + previous.length) === previous
+    ) {
+      original =
+        original.slice(0, offset) +
+        area.value +
+        original.slice(offset + previous.length);
+      remember(original);
+    } else if (
       select.selectedIndex === 0 ||
       !area.value ||
       (e.inputType === "insertFromPaste" && area.value === e.data)
     ) {
+      offset = 0;
       original = area.value;
       remember(original);
     }
+    previous = area.value;
     refresh();
   });
   update();

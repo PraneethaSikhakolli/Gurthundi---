@@ -1,3 +1,5 @@
+import { t } from "../js/i18n.js";
+import { documentParts } from "../domain/document.js";
 import { readings } from "../domain/samples.js";
 import { chunks, sentences, wordCount } from "../domain/study.js";
 import { date, languages } from "../js/core.js";
@@ -5,7 +7,7 @@ import { newCard, saveCard } from "../storage/library.js";
 import { play, silence } from "./client.js";
 
 export const starters = () =>
-  `<section class="starters"><h2>Start a two-minute read</h2><div>${readings.map((r, i) => `<button data-do="focusSample" data-i="${i}"><small>${r.subject} · ${wordCount(r.text)} words</small><b>${r.title} →</b></button>`).join("")}</div></section>`;
+  `<section class="starters"><h2>${t("Start a two-minute read")}</h2><div>${readings.map((r, i) => `<button data-do="focusSample" data-i="${i}"><small>${t(r.subject)} · ${wordCount(r.text)} ${t("words")}</small><b>${t(r.title)}&nbsp;→</b></button>`).join("")}</div></section>`;
 
 export function makeReading(text, lang, sample) {
   if (
@@ -16,6 +18,14 @@ export function makeReading(text, lang, sample) {
   )
     throw Error("Choose a passage with up to 300,000 characters.");
   const preset = readings[sample];
+  const firstRow =
+    documentParts(text.trim())[0] === "" ? text.trim().split("\n", 1)[0] : "";
+  const tableTitle = firstRow
+    .split("|")
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .slice(0, 2)
+    .join(" · ");
   return {
     focus: true,
     id: preset ? "focus-" + sample : crypto.randomUUID(),
@@ -25,11 +35,28 @@ export function makeReading(text, lang, sample) {
     created: date(),
     title:
       preset?.title ||
+      tableTitle.slice(0, 150) ||
       text.trim().split(/\s+/).slice(0, 9).join(" ").slice(0, 150),
     subject: preset?.subject || "Other",
     part: 0,
     completed: [],
   };
+}
+
+const summaries = new WeakMap();
+export function recapFor(item, n, text, api) {
+  if (!summaries.has(item)) summaries.set(item, new Map());
+  const cache = summaries.get(item);
+  const key = n + ":" + item.lang;
+  if (!cache.has(key))
+    cache.set(
+      key,
+      api("summary", { text, lang: item.lang }).catch((error) => {
+        cache.delete(key);
+        throw error;
+      }),
+    );
+  return cache.get(key);
 }
 
 export function focusView(item, env) {
@@ -49,7 +76,7 @@ export function focusView(item, env) {
     live,
   } = env;
   const parts = chunks(item.text),
-    n = item.part,
+    n = Math.min(item.part, parts.length - 1),
     part = parts[n],
     preset = readings[item.preset];
   const tokens = (sentence) =>
@@ -61,9 +88,24 @@ export function focusView(item, env) {
           : esc(w),
       )
       .join("");
-  const markup = sentences(part)
-    .map((sentence) => `<span class="sentence">${tokens(sentence)}</span>`)
-    .join("");
+  const markup =
+    documentParts(part)[1] === part
+      ? `<div class="tableScroll" tabindex="0"><table><tbody>${part
+          .split("\n")
+          .map((row) => {
+            const cells = row
+              .trim()
+              .slice(1, -1)
+              .split(/(?<!\\)\|/);
+            if (cells.every((c) => /^:?-{3,}:?$/.test(c.trim()))) return "";
+            return `<tr>${cells.map((cell) => `<td class="sentence">${tokens(cell.trim().replaceAll("\\|", "|"))}</td>`).join("")}</tr>`;
+          })
+          .join("")}</tbody></table></div>`
+      : sentences(part)
+          .map(
+            (sentence) => `<span class="sentence">${tokens(sentence)}</span>`,
+          )
+          .join("");
   reader(`<div class="focusHead"><span class="tag">Focus reader · ${n + 1} / ${parts.length}</span><span id="readingMeter"></span></div>
  <progress class="chunkProgress" aria-label="Completed sections" value="${item.completed.length}" max="${parts.length}"></progress>
  <h2>${esc(item.title)}</h2>
@@ -84,7 +126,7 @@ export function focusView(item, env) {
     focusView(item, env);
   };
   const move = (delta) => {
-    item.part += delta;
+    item.part = n + delta;
     save();
     focusView(item, env);
   };
@@ -115,10 +157,7 @@ export function focusView(item, env) {
     idea.disabled = true;
     try {
       output.textContent = "Finding a key idea in this section…";
-      const { summary, anchor } = await api("summary", {
-        text: part,
-        lang: item.lang,
-      });
+      const { summary, anchor } = await recapFor(item, n, part, api);
       if (!idea.isConnected) return;
       const sentence = sentences(part).find((s) => s.includes(anchor));
       if (!anchor || !sentence)
@@ -128,6 +167,7 @@ export function focusView(item, env) {
         sentence: sentence.trim(),
         meaning: summary,
         source: item.title,
+        readingId: item.id,
         lang: item.lang,
         kind: "concept",
       });
@@ -149,7 +189,7 @@ export function focusView(item, env) {
     try {
       recap.disabled = true;
       output.textContent = "Preparing recap…";
-      const { summary } = await api("summary", { text: part, lang: item.lang });
+      const { summary } = await recapFor(item, n, part, api);
       if (!recap.isConnected) return;
       output.textContent = summary;
       recap.disabled = false;
@@ -193,9 +233,13 @@ export function focusView(item, env) {
   region.onclick = (e) => {
     const token = e.target.closest(".token");
     if (!token || getSelection().toString().trim()) return;
-    lookup(token.textContent, token.closest(".sentence").textContent.trim());
+    lookup(
+      token.textContent,
+      token.closest(".sentence").textContent.trim(),
+      token,
+    );
   };
-  async function lookup(word, sentence) {
+  async function lookup(word, sentence, anchor) {
     silence();
     const lang = item.lang;
     const saved = db.data.cards.find(
@@ -209,6 +253,37 @@ export function focusView(item, env) {
     openDialog(`<div class="focusHead"><h2>${esc(word)}</h2><button data-do="close">Close</button></div>
   <p class="context">${esc(sentence)}</p><div class="deckTools"><button id="pronounce">▶ Pronounce</button><button id="sayLine">▶ Play sentence</button></div>
   <small class="audioError" role="alert"></small><div class="sense" role="status">Reading the context…</div>`);
+    modal.classList.add("wordCard");
+    const position = () => {
+      if (!anchor || !matchMedia("(min-width: 701px)").matches) return;
+      const rect = anchor.getBoundingClientRect();
+      const x = Math.max(
+        12,
+        Math.min(rect.left - 24, innerWidth - modal.offsetWidth - 12),
+      );
+      const y =
+        rect.bottom + modal.offsetHeight + 24 <= innerHeight
+          ? rect.bottom + 10
+          : Math.max(10, rect.top - modal.offsetHeight - 10);
+      Object.assign(modal.style, {
+        left: x + "px",
+        top: y + "px",
+        margin: "0",
+      });
+    };
+    const resize = new ResizeObserver(position);
+    resize.observe(modal);
+    position();
+    modal.addEventListener(
+      "close",
+      () => {
+        resize.disconnect();
+        modal.classList.remove("wordCard");
+        for (const k of ["left", "top", "margin"])
+          modal.style.removeProperty(k);
+      },
+      { once: true },
+    );
     const sense = modal.querySelector(".sense");
     const sound = (node, value) =>
       (node.onclick = () =>
@@ -241,7 +316,14 @@ export function focusView(item, env) {
           db.patch({
             cards: saveCard(
               db.data.cards,
-              newCard({ ...info, word, sentence, lang, source: item.title }),
+              newCard({
+                ...info,
+                word,
+                sentence,
+                lang,
+                source: item.title,
+                readingId: item.id,
+              }),
             ),
           });
           e.target.disabled = true;
@@ -254,7 +336,8 @@ export function focusView(item, env) {
       };
     } catch (e) {
       sense.innerHTML = `<p>${esc(e.message)}</p><button class="secondary">Retry</button>`;
-      sense.querySelector("button").onclick = () => lookup(word, sentence);
+      sense.querySelector("button").onclick = () =>
+        lookup(word, sentence, anchor);
     }
   }
 }

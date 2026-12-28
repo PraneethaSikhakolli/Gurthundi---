@@ -12,17 +12,17 @@ export function validPages(first, last, count) {
   );
 }
 
-function selectPages(dialog, count, live) {
+function selectPages(dialog, count) {
   dialog.innerHTML = `<form class="pagePick">
     <h2>PDF · ${count}</h2>
     <p>${t("Select up to 20 pages")}</p>
     <div><label>${t("First page")}<input type="number" required min="1" max="${count}" value="1"></label>
     <label>${t("Last page")}<input type="number" required min="1" max="${count}" value="${Math.min(count, 20)}"></label></div>
-    <label><input type="checkbox" ${live ? "" : "disabled"}> ${t("Scanned pages · Sarvam OCR uses credits")}</label>
+    <small>${t("Scanned pages are sent for text recognition.")}</small>
     <div><button type="button" class="secondary">${t("Cancel")}</button>
     <button class="primary">${t("Start")}</button></div></form>`;
   const form = dialog.querySelector("form");
-  const [a, b, ocr, cancel, start] = form.elements;
+  const [a, b, cancel, start] = form.elements;
   cancel.onclick = () => dialog.close();
   form.oninput = () => {
     start.disabled = !validPages(a.valueAsNumber, b.valueAsNumber, count);
@@ -37,10 +37,69 @@ function selectPages(dialog, count, live) {
       resolve({
         first: a.valueAsNumber,
         last: b.valueAsNumber,
-        ocr: ocr.checked,
       });
     };
   });
+}
+
+// A scan can have a selectable page number or scanner footer. Look for a
+// substantial image before uploading a sparsely typeset page.
+export function needsRecognition(text, image) {
+  const body = text.replace(
+    /scanned (?:by|with) (?:OKEN Scanner|CamScanner|Adobe Scan)/gi,
+    "",
+  );
+  const letters = body.match(/[\p{L}\p{N}]/gu)?.length || 0;
+  return (
+    !letters || /[\uFFFD\p{Co}]{2,}/u.test(body) || (image && letters < 35)
+  );
+}
+export function pageText(items) {
+  let previous,
+    output = "";
+  for (const item of items) {
+    if (typeof item.str !== "string") continue;
+    if (
+      previous &&
+      !previous.hasEOL &&
+      item.transform &&
+      previous.transform &&
+      item.dir === "ltr"
+    ) {
+      const gap = item.transform[4] - previous.transform[4] - previous.width;
+      if (gap > Math.max(1, item.height * 0.15) && !/\s$/.test(output))
+        output += " ";
+    }
+    output += item.str + (item.hasEOL ? "\n" : "");
+    previous = item;
+  }
+  return output.trim();
+}
+async function extractPage(page, pdf, api, language, signal, live) {
+  const { items } = await page.getTextContent();
+  const local = pageText(items);
+  if (!needsRecognition(local, true)) return local;
+  const ops = await page.getOperatorList();
+  const minPixels = local ? 60000 : 0;
+  const image = ops.fnArray.some((op, i) => {
+    const args = ops.argsArray[i];
+    if (op === pdf.OPS.paintImageXObject) return args[1] * args[2] > minPixels;
+    return (
+      op === pdf.OPS.paintInlineImageXObject &&
+      args[0]?.width * args[0]?.height > minPixels
+    );
+  });
+  if (!needsRecognition(local, image)) return local;
+  if (!local && !image && !ops.fnArray.includes(pdf.OPS.constructPath))
+    return "";
+  if (!live) throw Error(t("Text recognition unavailable. Try again later."));
+  signal.throwIfAborted();
+  try {
+    return await scanPage(page, api, language, signal);
+  } catch (e) {
+    if (signal.aborted) throw e;
+    throw Error(t("Text recognition unavailable. Try again later."));
+  }
 }
 
 async function scanPage(page, api, sourceLang, signal) {
@@ -77,9 +136,9 @@ export async function readPdf(file, sourceLang, api, dialog, live) {
   try {
     const doc = await task.promise;
     if (!dialog.open) return;
-    const range = await selectPages(dialog, doc.numPages, live);
+    const range = await selectPages(dialog, doc.numPages);
     if (!range) return;
-    const { first, last, ocr } = range;
+    const { first, last } = range;
     dialog.innerHTML = `<p role="status"></p><progress max="${last - first + 1}" value="0"></progress>
       <button class="secondary">${t("Cancel")}</button>`;
     dialog.querySelector("button").onclick = () => dialog.close();
@@ -90,20 +149,23 @@ export async function readPdf(file, sourceLang, api, dialog, live) {
         t("Reading your page…") + " " + i + " / " + last;
       const page = await doc.getPage(i);
       try {
-        const part = ocr
-          ? await scanPage(page, api, sourceLang, controller.signal)
-          : (await page.getTextContent()).items
-              .map((x) => (x.str || "") + (x.hasEOL ? "\n" : " "))
-              .join("");
-        if (!part.trim())
-          throw Error(i + " · " + t("No text. Try OCR or change pages."));
-        text += part.trim() + "\n\n";
+        const part = await extractPage(
+          page,
+          pdf,
+          api,
+          sourceLang,
+          controller.signal,
+          live,
+        );
+        if (part.trim()) text += part.trim() + "\n\n";
         if (text.length > 300002) throw Error(t("Choose a smaller file."));
         dialog.querySelector("progress").value++;
       } finally {
         page.cleanup();
       }
     }
+    if (!text.trim())
+      throw Error(t("Use a clearer photo or paste the passage."));
     return text.trim();
   } catch (error) {
     if (!dialog.open) return;

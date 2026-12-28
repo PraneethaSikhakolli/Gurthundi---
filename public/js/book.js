@@ -1,6 +1,7 @@
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { definitions, subjects } from "./book-art.js";
+import { setAmbientPaused } from "../ui/ambient.js";
 
 const names = Object.keys(subjects);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -14,6 +15,7 @@ export function motionControl() {
 export function toggleMotion(button) {
   paused = !paused;
   localStorage.bookPaused = String(paused);
+  setAmbientPaused(paused);
   if (paused) {
     document.querySelector(".bookArt .hinge")?.remove();
     document.querySelector(".bookArt .opening")?.classList.remove("opening");
@@ -22,7 +24,9 @@ export function toggleMotion(button) {
       .forEach((layer) => layer.classList.remove("emerging"));
   }
   document.querySelector(".bookArt")?.classList.toggle("paused", paused);
-  button.textContent = t(paused ? "Play animation" : "Pause animation");
+  document.querySelectorAll('[data-do="toggleMotion"]').forEach((el) => {
+    el.textContent = t(paused ? "Play animation" : "Pause animation");
+  });
 }
 
 function plate() {
@@ -69,6 +73,14 @@ export function mountBook(root) {
  <g class="bookmarkTail"><use href="#bookPrint" clip-path="url(#tail)"/></g>
  <g class="gallery" clip-path="url(#abovePages)"><path fill="white" d="M0 0H510V160H0z"/>${plate()}</g></svg>
  </span></div>
+ <span class="bookSparks" aria-hidden="true">
+   <i style="--x:26%;--s:6px;--d:4.4s;--delay:0s;--drift:-14px"></i>
+   <i style="--x:38%;--s:4px;--d:5.1s;--delay:1.1s;--drift:10px"></i>
+   <i style="--x:51%;--s:7px;--d:4.2s;--delay:0.5s;--drift:6px"></i>
+   <i style="--x:62%;--s:5px;--d:5.4s;--delay:1.8s;--drift:-10px"></i>
+   <i style="--x:74%;--s:6px;--d:4.7s;--delay:2.3s;--drift:15px"></i>
+   <i style="--x:45%;--s:4px;--d:6.0s;--delay:2.9s;--drift:-8px"></i>
+ </span>
  <div class="bookNav"><button class="previous" aria-label="${t("Back")}">${icon("back")}</button>
  <b aria-live="polite">${t(names[current])}</b>
  <button class="forward" aria-label="${t("Next")}">${icon("right")}</button></div>`;
@@ -84,7 +96,19 @@ export function mountBook(root) {
   opened = true;
   function turn(delta) {
     current = (current + delta + names.length) % names.length;
-    root.querySelector("b").textContent = t(names[current]);
+    const label = root.querySelector(".bookNav b");
+    label.getAnimations().forEach((a) => a.cancel());
+    const name = t(names[current]);
+    if (paused || reduced.matches) label.textContent = name;
+    else {
+      const fade = label.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 235,
+      });
+      fade.onfinish = () => {
+        label.textContent = name;
+        label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 330 });
+      };
+    }
     const old = gallery.lastElementChild;
     old.insertAdjacentHTML("afterend", plate());
     const next = gallery.lastElementChild;
@@ -103,18 +127,24 @@ export function mountBook(root) {
       hinge.onanimationend = hinge.onanimationcancel = () => hinge.remove();
     }
     const ease = "cubic-bezier(0.45, 0, 0.55, 1)";
-    // Start the exit from the current frame, including a partially revealed plate.
+    // Fade the outgoing plate cleanly before the incoming plate settles to avoid ghosting.
+    gallery.querySelectorAll(".plate").forEach((p) => {
+      if (p !== old && p !== next) p.remove();
+    });
     const exit = old.animate(
-      { opacity: 0, transform: `translateX(${-delta * 19}px)` },
-      { duration: 790, easing: ease, fill: "forwards" },
+      [
+        { opacity: 1, transform: "translateX(0px)" },
+        { opacity: 0, transform: `translateX(${-delta * 14}px)` },
+      ],
+      { duration: 300, easing: ease, fill: "forwards" },
     );
     exit.onfinish = () => old.remove();
     next.animate(
       [
-        { transform: `translateX(${delta * 24}px)` },
-        { transform: "translateX(0px)" },
+        { opacity: 0, transform: `translateX(${delta * 20}px)` },
+        { opacity: 1, transform: "translateX(0px)" },
       ],
-      { duration: 1050, easing: ease },
+      { duration: 640, delay: 110, easing: ease, fill: "backwards" },
     );
     next.style.setProperty("--drift", delta * 3 + "px");
     next.classList.add("emerging");
