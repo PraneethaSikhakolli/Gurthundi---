@@ -1,5 +1,7 @@
 export const messages = {
   "te-IN": {
+    "Reading buddy": "చదువు నేస్తం",
+    "Five minutes! What do you remember?": "ఐదు నిమిషాలయ్యాయి! ఏం గుర్తుంది?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "నోట్స్ పేస్ట్ చేయండి లేదా పాఠాన్ని అప్‌లోడ్ చేయండి. మీ భాషలో చదివి, క్విజ్ చేసి, మర్చిపోయినవి మళ్లీ చూడండి.",
     "Upload PDF or photo": "PDF లేదా ఫోటో అప్‌లోడ్",
     "Read document": "పత్రం చదవండి",
@@ -295,6 +297,8 @@ export const messages = {
     "Saved words": "సేవ్ చేసిన పదాలు",
   },
   "hi-IN": {
+    "Reading buddy": "पढ़ाई का साथी",
+    "Five minutes! What do you remember?": "पाँच मिनट हो गए! क्या याद है?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "नोट्स पेस्ट करें या अध्याय अपलोड करें। अपनी भाषा में पढ़ें, सवाल हल करें और जो भूल गए उसे दोहराएँ।",
     "Upload PDF or photo": "PDF या फ़ोटो अपलोड करें",
     "Read document": "दस्तावेज़ पढ़ें",
@@ -593,6 +597,8 @@ export const messages = {
     "Saved words": "सहेजे गए शब्द",
   },
   "ta-IN": {
+    "Reading buddy": "வாசிப்புத் தோழன்",
+    "Five minutes! What do you remember?": "ஐந்து நிமிடங்கள் ஆகிவிட்டன! என்ன நினைவில் உள்ளது?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "குறிப்புகளை ஒட்டவும் அல்லது பாடத்தைப் பதிவேற்றவும். உங்கள் மொழியில் படித்து, கேள்விகளுக்குப் பதிலளித்து மறந்ததை மீண்டும் படியுங்கள்.",
     "Upload PDF or photo": "PDF அல்லது புகைப்படம் பதிவேற்று",
     "Read document": "ஆவணத்தைப் படி",
@@ -900,6 +906,8 @@ export const messages = {
     "Saved words": "சேமித்த சொற்கள்",
   },
   "kn-IN": {
+    "Reading buddy": "ಓದಿನ ಗೆಳೆಯ",
+    "Five minutes! What do you remember?": "ಐದು ನಿಮಿಷ ಆಯಿತು! ಏನು ನೆನಪಿದೆ?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "ಟಿಪ್ಪಣಿಗಳನ್ನು ಅಂಟಿಸಿ ಅಥವಾ ಪಾಠ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಓದಿ, ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ, ಮರೆತದ್ದನ್ನು ಮತ್ತೆ ಓದಿ.",
     "Upload PDF or photo": "PDF ಅಥವಾ ಫೋಟೋ ಅಪ್‌ಲೋಡ್",
     "Read document": "ದಾಖಲೆ ಓದಿ",
@@ -1202,6 +1210,8 @@ export const messages = {
     "Saved words": "ಉಳಿಸಿದ ಪದಗಳು",
   },
   "ml-IN": {
+    "Reading buddy": "വായനാക്കൂട്ടുകാരൻ",
+    "Five minutes! What do you remember?": "അഞ്ച് മിനിറ്റായി! എന്തൊക്കെ ഓർമ്മയുണ്ട്?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "കുറിപ്പുകൾ ഒട്ടിക്കുക അല്ലെങ്കിൽ പാഠം അപ്‌ലോഡ് ചെയ്യുക. സ്വന്തം ഭാഷയിൽ വായിച്ച് ചോദ്യങ്ങൾക്ക് ഉത്തരമെഴുതി മറന്നവ വീണ്ടുമെടുക്കൂ.",
     "Upload PDF or photo": "PDF അല്ലെങ്കിൽ ഫോട്ടോ അപ്‌ലോഡ്",
     "Read document": "രേഖ വായിക്കുക",
@@ -1506,6 +1516,8 @@ export const messages = {
     "Saved words": "സേവ് ചെയ്ത വാക്കുകൾ",
   },
   "mr-IN": {
+    "Reading buddy": "वाचनाचा मित्र",
+    "Five minutes! What do you remember?": "पाच मिनिटे झाली! काय आठवतंय?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "नोट्स पेस्ट करा किंवा धडा अपलोड करा. आपल्या भाषेत वाचा, प्रश्न सोडवा आणि विसरलेले पुन्हा वाचा.",
     "Upload PDF or photo": "PDF किंवा फोटो अपलोड करा",
     "Read document": "दस्तऐवज वाचा",
@@ -1806,6 +1818,8 @@ export const messages = {
     "Saved words": "सेव्ह केलेले शब्द",
   },
   "bn-IN": {
+    "Reading buddy": "পড়ার সাথী",
+    "Five minutes! What do you remember?": "পাঁচ মিনিট হল! কী মনে আছে?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "নোট পেস্ট করুন বা অধ্যায় আপলোড করুন। নিজের ভাষায় পড়ুন, প্রশ্নের উত্তর দিন আর ভুলে যাওয়া অংশ আবার পড়ুন।",
     "Upload PDF or photo": "PDF বা ছবি আপলোড",
     "Read document": "নথি পড়ুন",
@@ -2107,6 +2121,8 @@ export const messages = {
     "Saved words": "সংরক্ষিত শব্দ",
   },
   "gu-IN": {
+    "Reading buddy": "વાંચનનો સાથી",
+    "Five minutes! What do you remember?": "પાંચ મિનિટ થઈ! શું યાદ છે?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "નોંધો પેસ્ટ કરો અથવા પ્રકરણ અપલોડ કરો. તમારી ભાષામાં વાંચો, જવાબ આપો અને ભૂલેલું ફરી વાંચો.",
     "Upload PDF or photo": "PDF કે ફોટો અપલોડ કરો",
     "Read document": "દસ્તાવેજ વાંચો",
@@ -2405,6 +2421,8 @@ export const messages = {
     "Saved words": "સેવ કરેલા શબ્દો",
   },
   "pa-IN": {
+    "Reading buddy": "ਪੜ੍ਹਨ ਦਾ ਸਾਥੀ",
+    "Five minutes! What do you remember?": "ਪੰਜ ਮਿੰਟ ਹੋ ਗਏ! ਕੀ ਯਾਦ ਹੈ?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "ਨੋਟਸ ਪੇਸਟ ਕਰੋ ਜਾਂ ਪਾਠ ਅੱਪਲੋਡ ਕਰੋ। ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਪੜ੍ਹੋ, ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦਿਓ ਤੇ ਭੁੱਲਿਆ ਹਿੱਸਾ ਦੁਹਰਾਓ।",
     "Upload PDF or photo": "PDF ਜਾਂ ਫੋਟੋ ਅੱਪਲੋਡ ਕਰੋ",
     "Read document": "ਦਸਤਾਵੇਜ਼ ਪੜ੍ਹੋ",
@@ -2701,6 +2719,8 @@ export const messages = {
     "Saved words": "ਸੇਵ ਕੀਤੇ ਸ਼ਬਦ",
   },
   "od-IN": {
+    "Reading buddy": "ପଢ଼ା ସାଥୀ",
+    "Five minutes! What do you remember?": "ପାଞ୍ଚ ମିନିଟ୍ ହେଲା! କ’ଣ ମନେ ଅଛି?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "ନୋଟ୍ ପେଷ୍ଟ କରନ୍ତୁ କିମ୍ବା ପାଠ ଅପଲୋଡ୍ କରନ୍ତୁ। ନିଜ ଭାଷାରେ ପଢ଼ନ୍ତୁ, ଉତ୍ତର ଦିଅନ୍ତୁ ଓ ଭୁଲିଥିବା ଅଂଶ ପୁଣି ପଢ଼ନ୍ତୁ।",
     "Upload PDF or photo": "PDF କିମ୍ବା ଫଟୋ ଅପଲୋଡ୍",
     "Read document": "ଦଲିଲ ପଢ଼ନ୍ତୁ",

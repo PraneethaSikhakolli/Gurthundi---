@@ -332,3 +332,33 @@ dialog:has(.definition) #saveWord[hidden] {
   right: 0;
   transform: translate(0, 0);
 }
+
+.bookOwl {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 54px;
+  height: 50px;
+  cursor: pointer;
+}
+.bookOwl svg { width: 52px; height: 48px; }
+.bookOwl[aria-expanded="false"] svg { width: 22px; }
+.bookOwl[aria-expanded="false"] + .owlNote,
+.owlNote:empty, .bookOwl.asleep .pupils, .bookOwl:not(.asleep) .lids { display: none; }
+.owlNote {
+  max-width: min(22ch, 100%);
+  background: #e2f1de;
+  color: #154635;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bookOwl:not(.asleep) .pupils { animation: scanLine 3s ease-in-out infinite; }
+  .bookOwl:has(+ .owlNote:not(:empty)) svg { animation: owlHop .65s ease-out 2; }
+}
+@keyframes scanLine {
+  0%, 100% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+@keyframes owlHop { 50% { transform: translateY(-6px) rotate(5deg); } }

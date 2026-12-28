@@ -99,3 +99,10 @@ test("Library tooltips show full elapsed time including zero days", () => {
   assert.equal(duration(754000, "en-IN"), "12 mins 34 secs");
   assert.match(duration(3601000, "en-IN"), /^1 hr/);
 });
+
+import { crossedFive } from "../public/ui/buddy.js";
+test("Buddy celebrates only on the active tick that crosses five minutes", () => {
+  assert.equal(crossedFive(300200, 900), true);
+  assert.equal(crossedFive(300000, 0), false);
+  assert.equal(crossedFive(301200, 1000), false);
+});

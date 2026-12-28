@@ -37,6 +37,7 @@ Start with the included science, editorial or computing readings. Bodyville is a
 ## Build a habit and review
 
 - **Daily goal** starts at 5 minutes. After three and seven consecutive reading days, Gurthundi suggests 10 and 15 minutes. A reading day requires one active minute. The timer pauses on hidden tabs, open dialogs or extended inactivity.
+- The owl beside the timer reads with you, sleeps when paused and suggests recall at five active minutes. Tap it to collapse or expand.
 - Resume from **Continue reading** on the home screen. **Library** includes bookmarks, subject filters, a reading garden and seven-day activity. Hover or focus a day to see its duration. Focus word totals count first completions of each section. Average span measures uninterrupted active reading segments.
 - **Saved words and concepts** are due immediately. Successful reviews schedule the next one after 1, 3 and 7 days, then use an SM-2-style ease calculation. A miss restarts at one day. Two consecutive misses trigger a simpler analogy.
 - **Stories** have reviews on days 1, 3, 7 and 14 after first study, with missed questions returning the next day. Pin difficult facts for extra practice. **Quick Explain** uses days 1, 3 and 7. Demo reviews leave real dates unchanged.

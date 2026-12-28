@@ -1,3 +1,4 @@
+import { mountBuddy } from "../ui/buddy.js";
 import { db, newCard, saveCard } from "../storage/library.js";
 import { metrics, evidence } from "../domain/study.js";
 import { convertButton } from "./input.js";
@@ -38,6 +39,7 @@ export function watchReading(item) {
   const region = document.querySelector(".story,.prose");
   const meter = document.querySelector("#readingMeter");
   if (!region || !meter) return;
+  const buddy = mountBuddy(meter);
   const controller = new AbortController();
   const options = { signal: controller.signal, passive: true };
   let last = Date.now(),
@@ -77,6 +79,7 @@ export function watchReading(item) {
         })
       : stats()[date()];
     const total = day?.ms || 0;
+    buddy(visible && now - active < 60000, total, ms);
     meter.textContent =
       clock(total) +
       " / " +
@@ -116,6 +119,7 @@ export function watchReading(item) {
     } catch (e) {
       clearInterval(timer);
       controller.abort();
+      buddy(false, 0, 0);
       meter.textContent = e.message;
       stop = () => {};
     }
@@ -124,6 +128,7 @@ export function watchReading(item) {
     clearInterval(timer);
     controller.abort();
     tick();
+    buddy(false, 0, 0);
     mark();
   };
 }
