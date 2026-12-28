@@ -1,7 +1,7 @@
 import { api } from "../server/sarvam.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { local, schedule, languages } from "../public/js/core.js";
+import { local, schedule, languages, readingMode } from "../public/js/core.js";
 test("Calendar days cross year boundary, early practice preserves schedule", () => {
   const i = schedule({}, "2026-12-29");
   assert.deepEqual(schedule(i, "2026-12-29").days, [
@@ -27,12 +27,7 @@ test("Local recall hides answer", () => {
   assert.equal(Object.keys(languages).length, 11);
 });
 test("Sarvam request flow with mock responses only", async (t) => {
-  const old = process.env.SARVAM_API_KEY;
-  process.env.SARVAM_API_KEY = "mock-key";
-  t.after(() => {
-    if (old === undefined) delete process.env.SARVAM_API_KEY;
-    else process.env.SARVAM_API_KEY = old;
-  });
+  mockKey(t);
   const page = "Trees supply sugars to fungi.";
   const response = (content) =>
     Response.json({ choices: [{ message: { content } }] });
@@ -72,7 +67,11 @@ test("Sarvam request flow with mock responses only", async (t) => {
         assert.equal(b.target_language_code, "hi-IN");
         return Response.json({ translated_text: "चीनी" });
       case "bulbul:v3":
-        return Response.json({ audios: ["YWJj"] });
+        return Response.json({
+          audios: [
+            "UklGRgAAAABXQVZFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+          ],
+        });
       default:
         throw Error("Unexpected request");
     }
@@ -87,7 +86,7 @@ test("Sarvam request flow with mock responses only", async (t) => {
   assert.equal((await api("lesson", { text, lang: "hi-IN" })).answer, "चीनी");
   assert.equal(
     (await api("listen", { text: lesson.question, lang })).audio,
-    "YWJj",
+    "UklGRgAAAABXQVZFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
   );
   const { text: reply } = await api("voice", { audio: "YWJj", lang });
   assert.equal((await api("grade", { ...lesson, lang, reply })).correct, true);
@@ -179,3 +178,69 @@ test("Section selection keeps long excerpts within the generation budget", () =>
     "Chapter 2\nRoots.",
   ]);
 });
+
+test("documents and short notes do not become five-scene stories", async (t) => {
+  mockKey(t);
+  const cv =
+    "Dev Kumar\ndev@example.org\nEducation\nDegree in CS\nSkills\nJava and Python\nExperience\nSoftware developer.";
+  assert.equal(readingMode(cv), "reference");
+  assert.deepEqual(await api("story", { text: cv }), { reference: true });
+  assert.equal(readingMode("Invoice #1234\nTotal 1200"), "reference");
+  assert.equal(readingMode("How do cells get oxygen?"), "brief");
+  assert.equal(readingMode("Plants use water. ".repeat(6)), "brief");
+  assert.equal(
+    readingMode(
+      "Leaves absorb sunlight. Plants take up water. Roots anchor plants. Stems carry water. Flowers attract pollinators.",
+    ),
+    "story",
+  );
+  assert.equal(
+    readingMode(
+      "కణాలు ఆక్సిజన్ తీసుకుంటాయి. ఊపిరితిత్తులు గాలిని తీసుకుంటాయి. రక్తం ఆక్సిజన్ మోస్తుంది. గుండె రక్తాన్ని పంపుతుంది. కండరాలు పని చేస్తాయి.",
+    ),
+    "story",
+  );
+});
+
+test("English slide retries mixed scripts and keeps exact English evidence", async (t) => {
+  mockKey(t);
+  let calls = 0;
+  const cast = [
+    { name: "Ravi", role: "Student" },
+    { name: "Maya", role: "Teacher" },
+  ];
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    const content = JSON.stringify({
+      title: "The sun",
+      cast,
+      heading: calls === 1 ? "ఎండ" : "Summer",
+      body: "Ravi and Maya went outside.",
+      labels: ["ఆకాశం", "Sun"],
+    });
+    return Response.json({ choices: [{ message: { content } }] });
+  });
+  const excerpt = "The Earth travels around the Sun.";
+  const result = await api("slide", {
+    lang: "en-IN",
+    title: "ఎండ",
+    cast,
+    body: "కథ",
+    heading: "ఒక రోజు",
+    excerpt,
+    labels: ["ఆకాశం", "ఎండ"],
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.scene.heading, "Summer");
+  assert.equal(result.scene.meaning, excerpt);
+  assert.equal(result.scene.labels, undefined);
+});
+
+function mockKey(t) {
+  const old = process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY = "mock-key";
+  t.after(() => {
+    if (old === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = old;
+  });
+}

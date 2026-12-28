@@ -1,3 +1,10 @@
+import { db } from "../storage/library.js";
+import { metrics, dueCards } from "../domain/study.js";
+import { readings } from "../domain/samples.js";
+import { starters, focusView, makeReading } from "../ui/focus.js";
+import { deckBanner, deckRound } from "../ui/recall.js";
+import { manage } from "../ui/library.js";
+import { request, diagnostics, silence } from "../ui/client.js";
 import {
   progress,
   readFile,
@@ -34,12 +41,27 @@ import {
   blanks,
 } from "./study.js";
 import { examples } from "./examples.js";
-import { storyPage, storyShelf, storyContent, narration } from "./story.js";
-import { wav, speechClips, appendSpeech } from "./audio.js";
+import {
+  pinControls,
+  storyPage,
+  storyShelf,
+  storyContent,
+  narration,
+} from "./story.js";
+import { recordAnswer, cancelRecording } from "../ui/recorder.js";
+import { narrationRate } from "./audio.js";
 import { mountBook, motionControl, toggleMotion } from "./book.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
-import { date, languages, nativeNames, schedule, local } from "./core.js";
+import {
+  date,
+  languages,
+  nativeNames,
+  schedule,
+  local,
+  readingMode,
+  matchesScript,
+} from "./core.js";
 const $ = (s) => document.querySelector(s),
   main = $("main"),
   modal = $("dialog");
@@ -55,16 +77,16 @@ let live = false,
   lang = Object.hasOwn(languages, localStorage.chapterLanguage)
     ? localStorage.chapterLanguage
     : uiLang,
-  items = JSON.parse(localStorage.reads || "[]"),
-  days = JSON.parse(localStorage.days || "[]"),
+  items = db.data.reads,
+  days = db.data.days,
   item,
   tab = "home",
   ocrHint = "indic",
   mode = "text",
   draft = "",
   originalText = "",
-  recording,
   audio,
+  narrationRequest,
   timer,
   version = 0,
   source = "",
@@ -72,24 +94,19 @@ let live = false,
   busy = false;
 async function status() {
   try {
-    live = (
-      await (
-        await fetch("/api/status", { signal: AbortSignal.timeout(5000) })
-      ).json()
-    ).live;
+    live =
+      true ===
+      (
+        await (
+          await fetch("/api/status", { signal: AbortSignal.timeout(5000) })
+        ).json()
+      ).live;
   } catch {
     live = false;
   }
 }
-async function api(action, data) {
-  const r = await fetch("/api/" + action, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ lang, ...data }),
-  });
-  const json = await r.json();
-  if (!r.ok) throw Error(json.error);
-  return json;
+async function api(action, data, signal) {
+  return request(action, { lang, ...data }, signal);
 }
 function notify(msg) {
   clearTimeout(timer);
@@ -98,10 +115,13 @@ function notify(msg) {
   timer = setTimeout(() => ($("#toast").hidden = true), 6000);
 }
 function stop() {
+  silence();
+  narrationRequest?.abort();
+  narrationRequest = undefined;
   audio?.pause();
   audio = null;
   window.speechSynthesis?.cancel();
-  if (recording) recording.cancel();
+  cancelRecording();
   const b = $('[data-do="listen"]');
   if (b) b.innerHTML = icon("sound") + t("Listen");
 }
@@ -121,7 +141,10 @@ function choices(selected) {
     )
     .join("");
 }
+let slideRequest;
 function frame() {
+  if (modal.open) modal.close();
+  slideRequest?.abort();
   $("#siteLang")?.remove();
   reveal.disconnect();
   const previous = $("nav .active")?.getBoundingClientRect();
@@ -129,13 +152,18 @@ function frame() {
   stopReading();
   stop();
   version++;
-  let streak = 0,
+  let recallStreak = 0,
     offset = days.includes(date()) ? 0 : -1;
-  while (days.includes(date(offset--))) streak++;
+  while (days.includes(date(offset--))) recallStreak++;
+  const streak = metrics(db.data.log).streak;
+  $("#streak").title =
+    "Reading streak · 1 active minute per day. Recall streak · " + recallStreak;
   $("#streak").innerHTML = icon("fire") + streak + " " + t("day streak");
   $("#help").ariaLabel = t("How it works");
   $("#help").innerHTML = icon("help");
-  const n = items.filter((i) => i.days?.[0] <= date()).length;
+  const n =
+    items.filter((i) => i.days?.[0] <= date()).length +
+    dueCards(db.data.cards).length;
   $("nav").innerHTML = [
     ["home", t("Read"), "book"],
     ["library", t("Library"), "library"],
@@ -164,10 +192,13 @@ function frame() {
   requestAnimationFrame(() => {
     main.querySelectorAll(".bars,.world").forEach((el) => reveal.observe(el));
   });
-  $("footer").innerHTML = btn(
-    "help",
-    live ? t("Powered by Sarvam AI") : t("Local practice · Connect Sarvam AI"),
-  );
+  $("footer").innerHTML =
+    btn(
+      "help",
+      live
+        ? t("Powered by Sarvam AI")
+        : t("Local practice · Connect Sarvam AI"),
+    ) + btn("health", "API health");
 }
 
 const steps = [
@@ -194,18 +225,25 @@ function home() {
     t("forever.") +
     "</em></h1><p>" +
     t(
-      "Turn any chapter, PDF, or study note into a five-scene story with characters inspired by what you read.",
+      "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.",
     ) +
     '</p><div class="demoLink">' +
-    btn("begin", "Read a page", "right", "primary") +
-    demoButton(btn) +
-    "</div></div>" +
+    btn("begin", "Upload PDF or photo", "upload", "primary") +
+    btn("focusSample", "Try a 2-minute read", "book", "secondary") +
+    "<small>" +
+    t("10 Indian languages + English") +
+    "</small></div></div>" +
     '<div class="bookArt"></div>' +
     "</section>" +
-    readingBar(items, esc) +
+    (items.length ? readingBar(items, esc) : "") +
     '<section class="panel"><div class="row"><div class="tabs">' +
     btn("paste", "Paste text", "text", mode === "text" ? "active" : "") +
-    btn("upload", "Upload page", "upload", mode === "photo" ? "active" : "") +
+    btn(
+      "upload",
+      "Upload PDF or photo",
+      "upload",
+      mode === "photo" ? "active" : "",
+    ) +
     '</div><label class="language">' +
     icon("lang") +
     "<span>" +
@@ -215,7 +253,8 @@ function home() {
     '">' +
     choices(lang) +
     '</select></label></div><div id="input"></div></section>' +
-    (items.length ? "" : guide()) +
+    starters() +
+    (items.length ? "" : guide() + readingBar(items, esc)) +
     storyShelf(examples, btn, icon, lang) +
     '<section class="samples"><h2>' +
     t("Quick Explain samples") +
@@ -259,12 +298,12 @@ function home() {
         "</span><strong>" +
         t("Upload a document or image") +
         "</strong><small>" +
-        "PDF ≤ 3 MB · TXT / MD / JPG / PNG / WebP ≤ 10 MB" +
+        "PDF ≤ 3 MB · 50 pages max (checked after extraction) · Images/TXT/MD ≤ 10 MB · 300,000 characters" +
         `</small><details class="ocrHint"><summary>${t("Document language")} · ${t("Automatic")}</summary><select aria-label="${t("Document language")}" id="sourceLang"><option value="indic">${t("Automatic")}</option>${choices("")}</select></details><div class="actions">` +
         btn("browse", "Choose file", "file", "primary") +
         btn("snap", "Take photo", "camera", "secondary") +
         "</div></div>"
-      : `<div class="writing"><select id="sections" aria-label="${t("Selected excerpt")}"></select><button id="excerpt" disabled>${t("Use highlighted text")}</button>${convertButton(lang, live)}</div><textarea placeholder="` +
+      : `<div class="writing"><select id="sections" aria-label="${t("Selected excerpt")}"></select><button id="excerpt" disabled>${t("Use highlighted text")}</button></div><textarea placeholder="` +
         t(
           "Paste a passage here, or open a story below to explore its source…",
         ) +
@@ -272,21 +311,62 @@ function home() {
         t("Book passage") +
         '">' +
         esc(draft) +
-        '</textarea><div id="outlineOption" hidden><label><input type="checkbox" id="outline">' +
+        "</textarea>" +
+        convertButton(lang, live) +
+        '<div id="outlineOption" hidden><label><input type="checkbox" id="outline">' +
         t("Use the sample story’s plot") +
-        '</label></div><div class="row controls"><small id="count"></small><div class="choices">' +
+        '</label></div><p id="routeHint" role="status"></p><div class="row controls"><small id="count"></small><div class="choices">' +
+        btn("focusRead", "Focus Reader", "book", "primary") +
+        btn("reference", "Read document", "book", "primary") +
         btn("start", "Quick Explain", "", "secondary") +
-        btn("generate", "Create story", "book", "primary") +
+        btn("generate", "Create story", "book", "secondary") +
         '</div></div><div id="storyStatus" role="status" hidden></div>';
   if ($("textarea")) {
     const area = $("textarea");
     area.oninput = () => {
       draft = area.value;
       const known = examples.some((e) => e.text === draft.trim());
-      $("#outlineOption").hidden = !known;
       if (!known) $("#outline").checked = false;
-      $("#count").textContent =
-        draft.trim().length + " / 6,000 · " + t("80+ for a story");
+      const length = draft.trim().length;
+      const kind = readingMode(draft);
+      const reference = kind === "reference";
+      const story = kind === "story";
+      $("#count").textContent = reference ? "" : length + " / 6,000";
+      $("#routeHint").textContent = !length
+        ? ""
+        : t(
+            reference
+              ? "This looks like a personal document. Read it without creating a story or saving it to your library."
+              : length < 15
+                ? "Use 15 to 6,000 characters for one reading."
+                : length > 6000
+                  ? "Use highlighted text"
+                  : story
+                    ? "Choose a five-scene story or a short explanation. Both end with recall."
+                    : "Short notes work best with a quick explanation and one question.",
+          );
+      const actions = $(".choices");
+      actions.hidden = !length;
+      const focus = actions.querySelector('[data-do="focusRead"]');
+      focus.hidden = reference || length < 15;
+      focus.disabled = length > 300000;
+      if (!reference && length >= 15 && uiLang === "en-IN") {
+        $("#routeHint").textContent =
+          length > 6000
+            ? "Read the full document in short sections, or select up to 6,000 characters for an explanation."
+            : "Focus Reader keeps the original text. Tap words to learn them and save them for recall.";
+        $("#count").textContent = length.toLocaleString() + " characters";
+      }
+      actions.querySelector('[data-do="reference"]').hidden = !reference;
+      const quick = actions.querySelector('[data-do="start"]');
+      quick.hidden = reference || length > 6000;
+      quick.className = "secondary";
+      quick.disabled = length < 15 || length > 6000;
+      const create = actions.querySelector('[data-do="generate"]');
+      create.hidden = !story || length > 6000;
+      create.disabled = length > 6000;
+      $("#outlineOption").hidden = !known || !story;
+      $("#input .convert")?.toggleAttribute("hidden", reference || !length);
     };
     area.oninput();
     sectionPicker(area, originalText || draft, (text) => (originalText = text));
@@ -317,6 +397,33 @@ function openDialog(html) {
   modal.innerHTML = html;
   modal.showModal();
 }
+let speed = narrationRate(localStorage.narrationRate);
+function bindSpeed() {
+  const listen = main.querySelector('[data-do="listen"]');
+  if (!listen) return;
+  const controls = document.createElement("div");
+  controls.className = "playback";
+  controls.lang = document.documentElement.lang;
+  controls.innerHTML = `<div class="speed">
+    <label>${t("Speed")} <input type="range" min="0.5" max="2" step="0.1" value="${speed}"></label>
+    <button type="button" title="${t("Normal speed")}" aria-label="${t("Normal speed")}">${speed.toFixed(1)}×</button>
+  </div>`;
+  listen.before(controls);
+  controls.prepend(listen);
+  const slider = controls.querySelector("input");
+  const reset = controls.querySelector(".speed button");
+  slider.oninput = () => {
+    speed = narrationRate(slider.value);
+    reset.textContent = speed.toFixed(1) + "×";
+    if (audio) audio.playbackRate = speed;
+    localStorage.narrationRate = speed;
+  };
+  reset.onclick = () => {
+    slider.value = 1;
+    slider.oninput();
+  };
+}
+
 function reader(html, story = false) {
   frame();
   main.innerHTML =
@@ -339,11 +446,12 @@ function reader(html, story = false) {
     '</small></div><article class="panel">' +
     html +
     "</article></section>";
+  bindSpeed();
   scrollTo(0, 0);
 }
-function save() {
+function save(extra = {}) {
   const next = [item, ...items.filter((i) => i.id !== item.id)];
-  localStorage.reads = JSON.stringify(next);
+  db.patch({ ...extra, reads: next });
   items = next;
 }
 async function start(text, sample, selected = lang) {
@@ -353,6 +461,10 @@ async function start(text, sample, selected = lang) {
   if (!live && selected !== "en-IN")
     throw Error(
       t("Connect Sarvam for translation or choose English for local practice."),
+    );
+  if (!live)
+    notify(
+      "Offline practice uses a local excerpt and a fill-in-the-blank question.",
     );
   const result = live
     ? await api("lesson", { text, lang: selected })
@@ -369,7 +481,7 @@ async function start(text, sample, selected = lang) {
   };
   save();
   draft = originalText = "";
-  mode = "photo";
+  mode = "text";
   lesson();
 }
 async function generate() {
@@ -396,6 +508,10 @@ async function generate() {
   try {
     const useOutline = $("#outline").checked;
     const story = await api("story", { lang: selected, text, useOutline });
+    if (story.reference) {
+      handlers.reference();
+      return;
+    }
     item = {
       ...story,
       useOutline,
@@ -406,8 +522,10 @@ async function generate() {
     };
     showStory();
     draft = originalText = "";
-  } catch {
+  } catch (error) {
     note.innerHTML =
+      esc(error.message) +
+      " " +
       t("We couldn’t create a story this time. Your passage is still here.") +
       " " +
       t("Try again or open a sample chapter.") +
@@ -452,7 +570,8 @@ async function preparePractice() {
           item.questions = (
             await api("questions", { lang: item.lang, facts })
           ).questions;
-        } catch {
+        } catch (e) {
+          notify(e.message + " Using local fill-in-the-blank practice.");
           item.questions = blanks(item);
         }
       }
@@ -498,6 +617,44 @@ function answerField() {
   return `<textarea aria-label="${t("Your answer")}" maxlength="6000" placeholder="${practiceText("Type here or speak your answer…")}"></textarea>${convertButton(practiceLang(), live)}
  <div class="row voiceBar">${btn("speak", "Speak answer", "mic", "secondary")}<small id="micStatus" role="status">${practiceText("Speak for up to 90 seconds or type. Edit before submitting.")}</small></div>`;
 }
+// A personal practice round never advances the scheduled review dates.
+function reviewPins(queue, facts) {
+  const index = queue.shift();
+  if (index == null) {
+    reader(`<h2>${t("Review complete!")}</h2><div class="actions">
+      ${item.pinned.length ? btn("practisePins", "Try again", "recall", "secondary") : ""}
+      ${btn("returnStory", "Back to story", "book", "primary")}</div>`);
+    return;
+  }
+  const fact = facts[index];
+  const [card] = blanks({ scenes: [{ excerpt: fact }] });
+  reader(`<div class="tag">${t("From memory")} · ${t("Scene")} ${index + 1}</div>
+    <p class="prose" lang="${practiceLang()}">${esc(card?.question || practiceText("Tell the main idea in your own words."))}</p>
+    <textarea aria-label="${t("Your answer")}" placeholder="${t("Your answer")}" maxlength="1000" rows="2"></textarea>
+    <div class="actions"><button class="primary" id="revealFact">${t("Show answer")}</button>
+    ${btn("returnStory", "Back to story", "back")}</div>`);
+  $("#revealFact").onclick = () => {
+    $("textarea").readOnly = true;
+    $(".reader .actions").innerHTML =
+      `<aside class="meaning" lang="${practiceLang()}">${
+        card
+          ? esc(fact)
+              .split(esc(card.answer))
+              .join("<strong>" + esc(card.answer) + "</strong>")
+          : esc(fact)
+      }</aside>
+      <button class="primary" id="remembered">${t("Got it")}</button>
+      <button class="secondary" id="keepFact">${t("Keep for review")}</button>`;
+    $("#remembered").onclick = () => {
+      item.pinned = item.pinned.filter((n) => n !== index);
+      save();
+      reviewPins(queue, facts);
+    };
+    $("#keepFact").onclick = () => reviewPins(queue, facts);
+    $("#remembered").focus();
+  };
+}
+
 function retell() {
   source = practiceText("Tell the main idea in your own words.");
   reader(`<div class="tag">${t("From memory")}</div><h2>${esc(source)}</h2>
@@ -581,7 +738,7 @@ function finishRound() {
     syncDates(item);
     if (!run.missed.length) {
       days = [...new Set([...days, date()])];
-      localStorage.days = JSON.stringify(days);
+      db.patch({ days });
     }
   }
   delete item.run;
@@ -616,16 +773,29 @@ function bindSlideLanguage() {
     chapter.topic === "Biology" &&
     original.excerpt === bodyville("en-IN").scenes[index].excerpt;
   if (!live && !bodySample && !chapter.reading?.scenes[index]) {
+    picker.value = chapter.lang;
     picker.disabled = true;
     return;
   }
+  const panel = section.closest("article");
+  function refreshSchedule() {
+    panel.querySelector(".tracker").outerHTML = scheduleView();
+    panel.querySelectorAll(".world").forEach((el) => reveal.observe(el));
+  }
+  const notice = document.createElement("div");
+  notice.className = "slideNotice";
+  notice.hidden = true;
+  panel.before(notice);
   picker.value = slideLang;
   picker.onchange = async () => {
-    const target = picker.value,
-      listenButton = section.querySelector('[data-do="listen"]');
-    stop();
+    const target = picker.value;
+    const name = nativeNames[target] || languages[target];
     const previous = displayedChapter.lang;
-    picker.disabled = listenButton.disabled = true;
+    stop();
+    notice.hidden = true;
+    const request = new AbortController();
+    slideRequest = request;
+    picker.disabled = panel.inert = true;
     section.setAttribute("aria-busy", "true");
     try {
       let view = chapter,
@@ -634,18 +804,27 @@ function bindSlideLanguage() {
         let translation = translations.get(target);
         if (!translation && bodySample) translation = bodyville(target);
         if (!translation?.scenes[index]) {
-          const result = await api("slide", {
-            lang: target,
-            title: chapter.title,
-            cast: chapter.cast,
-            heading: original.heading,
-            body: original.body,
-            excerpt: original.excerpt,
-            labels: original.visual?.slice(3),
-            glossary: translation
-              ? { title: translation.title, cast: translation.cast }
-              : undefined,
-          });
+          notice.innerHTML = `<span role="status" class="translating">${t("Loading…")} ${name}</span><button type="button">${t("Cancel")}</button>`;
+          notice.querySelector("button").onclick = () => request.abort();
+          notice.hidden = false;
+          const result = await api(
+            "slide",
+            {
+              lang: target,
+              title: chapter.title,
+              cast: chapter.cast,
+              heading: original.heading,
+              body: original.body,
+              excerpt: original.excerpt,
+              labels: original.visual?.slice(3),
+              glossary: translation
+                ? { title: translation.title, cast: translation.cast }
+                : undefined,
+            },
+            AbortSignal.any([request.signal, AbortSignal.timeout(75000)]),
+          );
+          request.signal.throwIfAborted();
+          if (!picker.isConnected) return;
           translation ??= {
             title: result.title,
             cast: result.cast,
@@ -686,19 +865,44 @@ function bindSlideLanguage() {
             ? undefined
             : translations.get(target);
         save();
+        refreshSchedule();
       }
       displayedChapter = view;
       section.lang = target === "od-IN" ? "or-IN" : target;
       section.innerHTML = storyContent(view, btn, esc);
+      bindSpeed();
+      notice.hidden = true;
       source = narration(view.scenes[index], target);
-    } catch {
+    } catch (error) {
       if (picker.isConnected) {
         picker.value = previous;
-        notify(t("Try again or open a sample chapter."));
+        // If the next scene could not load, keep recall aligned with the visible language.
+        if (practiceLang() !== previous) {
+          chapter.readLang = previous;
+          chapter.readTitle = displayedChapter.title;
+          delete chapter.reading;
+          delete chapter.practice;
+          save();
+          refreshSchedule();
+        }
+        notice.hidden = request.signal.aborted;
+        if (!notice.hidden) {
+          notice.innerHTML = `<span role="alert">${t("Translation unavailable")} · ${name} ${error.code ? esc(error.message) : ""}</span>
+            <button type="button">${t("Try again")}</button>
+            <button type="button" aria-label="${t("Cancel")}">×</button>`;
+          notice.querySelector("button").onclick = () => {
+            picker.value = target;
+            picker.onchange();
+          };
+          notice.lastElementChild.onclick = () => {
+            notice.hidden = true;
+          };
+        }
       }
     } finally {
       section.removeAttribute("aria-busy");
-      picker.disabled = listenButton.disabled = false;
+      picker.disabled = panel.inert = false;
+      if (slideRequest === request) slideRequest = undefined;
     }
   };
   if (slideLang !== chapter.lang) picker.onchange();
@@ -841,7 +1045,7 @@ async function grade() {
   if (result.correct) {
     schedule(item);
     days = [...new Set([...days, date()])];
-    localStorage.days = JSON.stringify(days);
+    db.patch({ days });
   }
   save();
   source = item.answer;
@@ -902,6 +1106,21 @@ function list(page) {
   frame();
   if (page === "library") {
     libraryView(main, items, esc);
+    manage({
+      db,
+      api,
+      speed: () => speed,
+      esc,
+      notify,
+      modal,
+      openDialog,
+      refresh: () => {
+        items = db.data.reads;
+        days = db.data.days;
+        item = undefined;
+        list("library");
+      },
+    });
     scrollTo(0, 0);
     return;
   }
@@ -909,13 +1128,23 @@ function list(page) {
     .filter((i) => i.days?.length)
     .sort((a, b) => a.days[0].localeCompare(b.days[0]));
   main.innerHTML =
-    '<section class="reader"><h2>' +
+    '<section class="reader">' +
+    deckBanner(db.data.cards) +
+    "<h2>" +
     t("Recall schedule") +
     '</h2><p class="muted">' +
     t(
       "Story reviews are scheduled for days 1, 3, 7 and 14. Quick Explain uses days 1, 3 and 7.",
     ) +
     "</p>" +
+    items
+      .map((chapter, index) =>
+        chapter.pinned?.length
+          ? `<button class="entry pinnedEntry" data-do="practisePins" data-index="${index}">
+      <span><b>${esc(chapter.readTitle || chapter.title)}</b><small>${t("Practise pinned facts")} · ${chapter.pinned.length}</small></span>${icon("recall")}</button>`
+          : "",
+      )
+      .join("") +
     (rows.length
       ? rows
           .map((i) =>
@@ -946,30 +1175,54 @@ function list(page) {
     "</section>";
 }
 async function listen(b) {
-  if (audio || window.speechSynthesis?.speaking) {
+  if (narrationRequest || audio || window.speechSynthesis?.speaking) {
     stop();
     return;
   }
   const id = version;
   const speechLang = $("#slideLang")?.value || practiceLang();
   if (live && (item.ai || item.scenes)) {
-    const data = await api("listen", { text: source, lang: speechLang });
+    const request = new AbortController();
+    narrationRequest = request;
+    b.innerHTML = icon("stop") + t("Loading…") + " · " + t("Cancel");
+    let data;
+    try {
+      data = await api(
+        "listen",
+        { text: source, lang: speechLang },
+        AbortSignal.any([request.signal, AbortSignal.timeout(45000)]),
+      );
+    } catch {
+      if (request.signal.aborted) return;
+      throw Error(t("Cannot play audio. Please retry."));
+    } finally {
+      if (narrationRequest === request) narrationRequest = undefined;
+    }
     if (
+      request.signal.aborted ||
       id !== version ||
       speechLang !== ($("#slideLang")?.value || practiceLang())
     )
       return;
-    audio = new Audio(
+    const clip = new Audio(
       "data:" + (data.mime || "audio/wav") + ";base64," + data.audio,
     );
-    audio.onended = stop;
-    audio.onerror = () => {
+    audio = clip;
+    clip.preservesPitch = true;
+    clip.playbackRate = speed;
+    clip.onended = () => {
+      if (audio === clip) stop();
+    };
+    clip.onerror = () => {
+      if (audio !== clip) return;
       stop();
       notify("Cannot play audio. Please retry.");
     };
     try {
-      await audio.play();
+      await clip.play();
+      if (audio !== clip) return;
     } catch {
+      if (audio !== clip) return;
       stop();
       throw Error(t("Cannot play audio. Please retry."));
     }
@@ -980,6 +1233,7 @@ async function listen(b) {
       );
     const u = new SpeechSynthesisUtterance(source);
     u.lang = speechLang;
+    u.rate = speed;
     u.onend = () => {
       if (id === version) stop();
     };
@@ -993,157 +1247,15 @@ async function listen(b) {
   }
   b.innerHTML = icon("stop") + t("Stop");
 }
-async function speak(b) {
-  if (recording) {
-    recording.finish();
-    return;
-  }
-  stop();
-  const area = $("textarea"),
-    id = version;
-  const info = $("#micStatus");
-  const lockAnswer = (disabled) =>
-    document
-      .querySelectorAll(
-        '[data-do="check"],[data-do="compare"],[data-do="checkStory"],[data-do="passQuestion"]',
-      )
-      .forEach((el) => (el.disabled = disabled));
-  let tick, timeout;
-  const clearTimers = () => {
-    clearTimeout(timeout);
-    clearInterval(tick);
-  };
-  const reset = () => {
-    clearTimers();
-    if (id !== version) return;
-    recording = null;
-    $('[data-do="listen"]').disabled = false;
-    b.innerHTML =
-      icon("mic") + (area.value.trim() ? t("Add speech") : t("Speak answer"));
-    info.textContent = area.value.trim()
-      ? t("Check the transcript or add more before grading.")
-      : t("No speech detected. Try again or type.");
-    lockAnswer(false);
-  };
-  if (!item.ai && !(item.scenes && live)) {
-    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Speech)
-      throw Error(
-        t("Browser dictation unavailable. Type an answer or connect Sarvam."),
-      );
-    const rec = new Speech();
-    rec.lang = practiceLang();
-    rec.continuous = true;
-    rec.onresult = (e) => {
-      if (id !== version) return;
-      for (let i = e.resultIndex; i < e.results.length; i++)
-        if (e.results[i].isFinal)
-          area.value = appendSpeech(area.value, e.results[i][0].transcript);
-    };
-    rec.onend = reset;
-    rec.onerror = (e) => {
-      if (e.error !== "aborted")
-        notify(
-          t(
-            "Dictation unavailable. Check microphone access or type your answer.",
-          ),
-        );
-    };
-    rec.start();
-    recording = {
-      cancel: () => {
-        recording = null;
-        clearTimers();
-        rec.abort();
-      },
-      finish: () => rec.stop(),
-    };
-  } else {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const close = () => stream.getTracks().forEach((t) => t.stop());
-    if (id !== version) {
-      close();
-      return;
-    }
-    const chunks = [];
-    let rec;
-    try {
-      rec = new MediaRecorder(stream);
-    } catch (error) {
-      close();
-      throw error;
-    }
-    rec.ondataavailable = (e) => chunks.push(e.data);
-
-    rec.onstop = async () => {
-      close();
-      clearTimers();
-      if (id !== version) return;
-      b.disabled = true;
-      b.textContent = t("Transcribing…");
-      try {
-        const ctx = new OfflineAudioContext(1, 16000, 16000);
-        const decoded = await ctx.decodeAudioData(
-          await new Blob(chunks).arrayBuffer(),
-        );
-        const clips = [...speechClips(decoded.getChannelData(0))];
-        for (const [i, clip] of clips.entries()) {
-          if (id !== version) return;
-          info.textContent =
-            t("Transcribing part") + " " + (i + 1) + "/" + clips.length;
-          const result = await api("voice", {
-            audio: wav(clip),
-            lang: practiceLang(),
-          });
-          area.value = appendSpeech(area.value, result.text);
-        }
-      } catch (e) {
-        notify(e.message);
-      } finally {
-        b.disabled = false;
-        if (id === version) reset();
-      }
-    };
-    try {
-      rec.start();
-    } catch (error) {
-      close();
-      throw error;
-    }
-    recording = {
-      cancel: () => {
-        recording = null;
-        clearTimers();
-        close();
-        if (rec.state === "recording") rec.stop();
-      },
-      finish: () => {
-        if (rec.state === "recording") rec.stop();
-      },
-    };
-  }
-  const began = Date.now();
-  info.textContent = t("Recording") + " · 90 " + t("seconds left");
-  tick = setInterval(() => {
-    info.textContent =
-      t("Recording") +
-      " · " +
-      Math.max(0, 90 - Math.floor((Date.now() - began) / 1000)) +
-      " " +
-      t("seconds left");
-  }, 1000);
-  timeout = setTimeout(() => recording?.finish(), 90000);
-  $('[data-do="listen"]').disabled = true;
-  lockAnswer(true);
-  b.innerHTML = icon("stop") + t("Stop recording");
-}
 async function scan(file) {
   if (!file || busy) return;
   busy = true;
   try {
     openDialog(progress(1));
     if (!live && file.type === "application/pdf")
-      throw Error(t("Try again or open a sample chapter."));
+      throw Error(
+        "PDF extraction needs a server key and network connection. Retry or paste text.",
+      );
     const text = await readFile(file, $("#sourceLang")?.value || "indic", api);
     if (!modal.open) return;
     modal.close();
@@ -1212,7 +1324,78 @@ function calendar() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
+modal.addEventListener("close", silence);
+function showFocus() {
+  focusView(item, {
+    reader,
+    watchReading,
+    db,
+    save,
+    api,
+    modal,
+    openDialog,
+    esc,
+    notify,
+    speed: () => speed,
+    choices,
+    live,
+    finish() {
+      finishReading(item);
+      save();
+      list("recall");
+    },
+  });
+}
+function reviewWords(all) {
+  tab = "recall";
+  deckRound(all, {
+    db,
+    reader,
+    api,
+    esc,
+    choices,
+    notify,
+    setCard: (card) => {
+      item = { lang: card.lang };
+    },
+  });
+}
 const handlers = {
+  focusRead: () => {
+    item = makeReading(draft.trim(), lang);
+    save();
+    draft = originalText = "";
+    showFocus();
+  },
+  focusSample: (b) => {
+    const i = Number(b.dataset.i || 0);
+    item =
+      items.find((x) => x.id === "focus-" + i) ||
+      makeReading(readings[i].text, lang, i);
+    item.lang = lang;
+    if (item.finished) item.part = 0;
+    save();
+    showFocus();
+  },
+  dueWords: () => reviewWords(false),
+  practiceWords: () => reviewWords(true),
+  health: async () => {
+    await status();
+    openDialog(diagnostics(live, esc));
+  },
+  probe: async (b) => {
+    b.disabled = true;
+    const out = modal.querySelector("[role=status]");
+    out.textContent = "Testing…";
+    try {
+      await api("transliterate", { text: "namaskaram", lang: "te-IN" });
+      live = true;
+      modal.innerHTML = diagnostics(live, esc);
+    } catch (e) {
+      out.textContent = e.message;
+    }
+  },
+
   convert: async (button) => {
     try {
       await convert(button, api);
@@ -1223,7 +1406,9 @@ const handlers = {
     }
   },
   begin: () => {
-    const target = $("#input textarea") || $('#input [data-do="browse"]');
+    mode = "photo";
+    home();
+    const target = $('#input [data-do="browse"]');
     target.focus({ preventScroll: true });
     $(".panel").scrollIntoView({
       block: "center",
@@ -1231,6 +1416,38 @@ const handlers = {
         ? "instant"
         : "smooth",
     });
+  },
+  reference: () => {
+    frame();
+    main.innerHTML = `<section class="reader">${btn("paste", "Back to Read", "back")}
+      <article class="panel"><div class="tag">${t("Original page")}</div>
+      <p class="documentText">${esc(draft)}</p></article></section>`;
+    scrollTo(0, 0);
+  },
+  pinFact: () => {
+    const index = item.slide || 0;
+    const pinned = item.pinned || [];
+    item.pinned = pinned.includes(index)
+      ? pinned.filter((n) => n !== index)
+      : [...pinned, index];
+    save();
+    $(".pins").innerHTML = pinControls(item, btn);
+    $('[data-do="pinFact"]').focus({ preventScroll: true });
+  },
+  practisePins: async (button) => {
+    if (button.dataset.index != null)
+      item = items[Number(button.dataset.index)];
+    const lang = practiceLang();
+    const scenes = lang === item.lang ? item.scenes : item.reading?.scenes;
+    let facts = scenes?.map((s) => s?.meaning || s?.excerpt);
+    if (
+      lang === "en-IN" &&
+      item.scenes.every((s) => matchesScript(s.excerpt, lang))
+    )
+      facts = item.scenes.map((s) => s.excerpt);
+    if (item.pinned.some((n) => !facts?.[n]))
+      facts = (await preparePractice()).facts;
+    reviewPins(item.pinned.slice(), facts);
   },
   retell,
   compare,
@@ -1300,8 +1517,8 @@ const handlers = {
   recall: () => list("recall"),
   lesson,
   quiz,
-  listen,
-  speak,
+  speak: (b) =>
+    recordAnswer(b, { stop, language: practiceLang(), live, api, notify }),
   check: grade,
   remove: () =>
     openDialog(
@@ -1316,8 +1533,12 @@ const handlers = {
     ),
   delete: () => {
     modal.close();
-    items = items.filter((i) => i.id !== item.id);
-    localStorage.reads = JSON.stringify(items);
+    const remaining = items.filter((i) => i.id !== item.id);
+    db.patch({
+      reads: remaining,
+      position: db.data.position?.id === item.id ? null : db.data.position,
+    });
+    items = remaining;
     list("library");
   },
   close: () => modal.close(),
@@ -1340,23 +1561,27 @@ const handlers = {
         " " +
         t("Your readings are saved in this browser.") +
         "</p>" +
+        btn("health", "API health") +
         motionControl() +
         btn("close", "Got it", "", "primary"),
-    );
-    $("footer").innerHTML = btn(
-      "help",
-      live
-        ? t("Powered by Sarvam AI")
-        : t("Local practice · Connect Sarvam AI"),
     );
   },
 };
 document.onclick = async (e) => {
   const b = e.target.closest("[data-do]");
   if (!b || busy) return;
-  if ($(".story[aria-busy]") && b.closest("main")) return;
+  if (b.closest("[inert]")) return;
   const a = b.dataset.do,
     original = b.innerHTML;
+  if (a === "listen") {
+    try {
+      await listen(b);
+    } catch (error) {
+      b.innerHTML = original;
+      notify(error.message);
+    }
+    return;
+  }
   busy = true;
   if (a === "generate") {
     b.disabled = true;
@@ -1364,6 +1589,7 @@ document.onclick = async (e) => {
   }
   if (
     [
+      "practisePins",
       "beginQuiz",
       "skipReview",
       "checkStory",
@@ -1373,25 +1599,24 @@ document.onclick = async (e) => {
       "sample0",
       "sample1",
       "sample2",
-      "listen",
     ].includes(a)
   ) {
     b.disabled = true;
-    b.textContent =
-      a === "check"
-        ? t("Checking…")
-        : a === "listen"
-          ? t("Loading…")
-          : t("Preparing…");
+    b.textContent = a === "check" ? t("Checking…") : t("Preparing…");
   }
   try {
     if (a === "continueReading" || a.startsWith("shelf-")) {
-      const mark = JSON.parse(localStorage.readPosition || "null");
+      const mark = db.data.position;
       const resume = a === "continueReading";
       item = resume
         ? items.find((x) => x.id === mark?.id)
         : items[Number(a.slice(6))];
       if (!item) return home();
+      if (item.focus) {
+        showFocus();
+        if (resume) scrollTo(0, mark.scroll || 0);
+        return;
+      }
       if (!resume && item.run) return await beginQuiz();
       if (item.scenes) {
         if (resume) item.slide = mark.slide;
@@ -1422,8 +1647,6 @@ document.onclick = async (e) => {
       if (chapter.lang === lang) {
         item = chapter;
         showStory();
-      } else if (chapter.topic === "Biology") {
-        handlers.bodyville();
       } else {
         if (
           draft.trim() &&

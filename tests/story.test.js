@@ -147,3 +147,17 @@ test("Translate each unique source once, without sending the fictional narration
   assert.equal(count, 1);
   assert.equal(story.scenes[1].meaning, "एक नया वाक्य।");
 });
+
+test("planner can route a non-study document to reading without drafting scenes", async () => {
+  let calls = 0;
+  const result = await generateStory(
+    "Meeting dates and locations",
+    "English",
+    async () => {
+      calls++;
+      return { reference: true };
+    },
+  );
+  assert.deepEqual(result, { reference: true });
+  assert.equal(calls, 1);
+});

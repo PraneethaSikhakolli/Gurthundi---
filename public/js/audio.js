@@ -53,3 +53,8 @@ export function* speechClips(samples) {
 export function appendSpeech(draft, text) {
   return [draft.trimEnd(), text.trim()].filter(Boolean).join(" ");
 }
+
+export function narrationRate(value) {
+  const rate = Number(value);
+  return rate >= 0.5 && rate <= 2 ? Math.round(rate * 10) / 10 : 1;
+}

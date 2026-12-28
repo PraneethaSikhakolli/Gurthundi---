@@ -94,6 +94,7 @@ test("Document AI and transliteration route every supported language", async (t)
           {
             pages: [
               {
+                page_num: 1,
                 blocks: [
                   { text: (nativeNames[expected] || "English").repeat(7) },
                 ],

@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendSpeech, speechClips, wav } from "../public/js/audio.js";
+import {
+  appendSpeech,
+  speechClips,
+  wav,
+  narrationRate,
+} from "../public/js/audio.js";
 
 test("90 seconds of audio arrive in order, including the last word", () => {
   const samples = Float32Array.from({ length: 90 * 16000 }, (_, i) =>
@@ -38,15 +43,35 @@ test("Telugu uses Aditi stories with a Kavya fallback", async (t) => {
   t.mock.method(globalThis, "fetch", async (url, o) => {
     const body = JSON.parse(o.body);
     calls.push(body.speaker);
-    if (url.endsWith("/stream"))
-      return fail
-        ? new Response("", { status: 503 })
-        : new Response(new Uint8Array(500));
-    return Response.json({ audios: ["YWJj"] });
+    assert.equal(body.language_code, "te-IN");
+    if (fail && body.model === "bulbul:v4-flash")
+      return new Response("", { status: 503 });
+    return Response.json({
+      audios: [
+        "UklGRgAAAABXQVZFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      ],
+    });
   });
   const data = { lang: "te-IN", text: "ఆగండీ!" };
-  assert.equal((await api("listen", data)).mime, "audio/mpeg");
+  for (let i = 0; i < 2; i++)
+    assert.equal((await api("listen", data)).model, "bulbul:v4-flash");
   fail = true;
-  assert.equal((await api("listen", data)).audio, "YWJj");
-  assert.deepEqual(calls, ["aditi_en_stories", "aditi_en_stories", "kavya"]);
+  assert.equal(
+    (await api("listen", { ...data, text: "ఇంకా" })).speaker,
+    "kavya",
+  );
+  assert.deepEqual(calls, [
+    "aditi_en_stories",
+    "aditi_en_stories",
+    "aditi_en_stories",
+    "kavya",
+  ]);
+});
+
+test("saved narration speed is safe for playback and the slider", () => {
+  for (const value of [undefined, "", "NaN", -1, 0, 2.1, Infinity])
+    assert.equal(narrationRate(value), 1);
+  for (const value of [0.5, 0.8, 1, 1.3, 2])
+    assert.equal(narrationRate(String(value)), value);
+  assert.equal(narrationRate("1.19999"), 1.2);
 });

@@ -1,66 +1,89 @@
 # Gurthundi
 
-*Read it, remember it forever.*
+**Read it, remember it forever.** Study English passages with explanations in your language, then practise the words and ideas you want to remember.
 
-[Try Gurthundi live](https://gurthundi.vercel.app/)
+[Open Gurthundi](https://gurthundi.vercel.app/) · [Try the Bodyville story](https://gurthundi.vercel.app/#bodyville) · [Sarvam verification](docs/sarvam-verification.md)
 
 Sarvam Year-End Hackathon · Resolution 01 · Read More Books
 
-Paste notes or upload a PDF, image, TXT or Markdown file. Choose a section or highlight an excerpt. Read five illustrated scenes, then explain the idea or take a quiz. Reviews return on days 1, 3, 7 and 14.
+## Try it in a minute
+
+1. Select **Telugu** under **Chapter language** and choose **Try a 2-minute read**.
+2. Tap **evaporation** in the tree article. Read its meaning in English and Telugu, hear the pronunciation and select **Save word**.
+3. Close the definition. Choose **Save key idea** or **Listen to recap**, then **Finish & recall**.
+4. Open **Review due cards**. Fill the gap in the original sentence or explain the idea by voice. Check the transcript before submitting.
+5. In **Library**, review your progress and export the deck as JSON. Use **Practice all** for extra revision without moving due dates.
+
+## Choose a reading mode
+
+Paste notes, take a photo, or upload a PDF, image, TXT or Markdown file. Check the extracted text. Select a section or highlight an excerpt to work on a smaller passage.
+
+| Mode | Best for | What you get |
+| --- | --- | --- |
+| Focus Reader | Long chapters and exam editorials | Short sections of roughly 150–300 words, a progress bar, contextual word and phrase help, pronunciation, spoken recaps and concept cards |
+| Quick Explain | Short notes | A concise explanation and one recall question |
+| Create story | Passages with at least five distinct facts | Five illustrated scenes with recurring characters, a character key, source evidence, narration, retelling and a quiz |
+| Read document | Recognised personal or reference documents | A plain reader without creating a story or saving the document to the library |
+
+Start with the included science, editorial or computing readings. Bodyville is a ready-made biology story with local quizzes. Document classification is heuristic. Avoid uploading private documents.
+
+## Language and audio
+
+- The header changes the website language. **Chapter language** selects the study language. In Focus Reader, **Explain in** keeps the original text visible while changing the help language.
+- Switch **Slide text** mid-story to update the current scene, source explanation, characters, narration and subsequent recall. Expand **Original passage** to check the evidence. Cancel or retry slow translations.
+- Type phonetically using **Transliterate** where offered. The narration slider on story, lesson and quiz players runs from 0.5× to 2× and remembers your speed. Select the speed value to reset.
+- Study in English, Telugu, Hindi, Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi or Odia. Some controls use English.
+
+## Build a habit and review
+
+- **Daily goal** starts at 5 minutes. After three and seven consecutive reading days, Gurthundi suggests 10 and 15 minutes. A reading day requires one active minute. The timer pauses on hidden tabs, open dialogs or extended inactivity.
+- Resume from **Continue reading** on the home screen. **Library** includes bookmarks, subject filters, a reading garden and seven-day activity. Hover or focus a day to see its duration. Focus word totals count first completions of each section. Average span measures uninterrupted active reading segments.
+- **Saved words and concepts** are due immediately. Successful reviews schedule the next one after 1, 3 and 7 days, then use an SM-2-style ease calculation. A miss restarts at one day. Two consecutive misses trigger a simpler analogy.
+- **Stories** have reviews on days 1, 3, 7 and 14 after first study, with missed questions returning the next day. Pin difficult facts for extra practice. **Quick Explain** uses days 1, 3 and 7. Demo reviews leave real dates unchanged.
+- **Manage cards** with Remove and Undo. Export CSV for spreadsheets or JSON to back up and restore cards. JSON import skips duplicates. **Clear Library** asks for confirmation and resets saved readings, cards, streaks and progress on this device.
 
 ## Run locally
 
-1. Install Node.js 22.12 or newer.
-2. Run `npm ci`.
-3. Put `SARVAM_API_KEY=your_key_here` in a private `.env` beside `package.json`. [Get a key](https://indus.sarvam.ai/key-management).
-4. Run `npm start` and open [Gurthundi](http://127.0.0.1:4173).
-5. Run `npm test` for local and mocked API checks.
+Use Node.js 22.12 or newer and npm. From a fresh checkout run
 
-Try Bodyville without a key in any listed language. Read five scenes, answer the local quiz and skip to a demo review. Offline speech depends on installed voices.
+```sh
+npm ci
+cp -n .env.example .env
+npm start
+```
 
-## 10 Indian languages + English
+Set `SARVAM_API_KEY` in the server's `.env` for live features. Visit [localhost:4173](http://localhost:4173). If the port is occupied, use `PORT=4174 npm start`. Microphone access requires localhost or HTTPS.
 
-The header sets the website language. **Chapter language** sets the initial reading language. Switch **Slide text** while reading to update narration, questions, feedback and future reviews. Expand **Original passage** to check the source.
+For Vercel, use the included `vercel.json` and set `SARVAM_API_KEY` as a server environment variable. Never put keys in client code or commit `.env`.
 
-PDFs can be up to 3 MB. Images and text files can be up to 10 MB. Use 80–6,000 characters per story. **Document language** is an optional OCR hint.
+## Verify
 
-| Language | Code | Example recall question from The Hidden Forest |
-| --- | --- | --- |
-| Telugu | te-IN | ఫంగస్ దారాలు చెట్టుకు ఏవి తీసుకొస్తాయి? |
-| Hindi | hi-IN | पानी और खनिजों के बदले पेड़ कवक को क्या प्रदान करते हैं? |
-| Tamil | ta-IN | இந்தக் கூட்டுறவில் மரங்கள் பூஞ்சைகளுக்கு என்ன வழங்குகின்றன? |
-| Kannada | kn-IN | ಮೈಕೋರೈಜಾ ಸಹಭಾಗಿತ್ವದಲ್ಲಿ ಮರಗಳು ಶಿಲೀಂಧ್ರಗಳಿಗೆ ಏನು ಪೂರೈಸುತ್ತವೆ? |
-| Malayalam | ml-IN | ഫംഗസുകളും മരങ്ങളും തമ്മിലുള്ള ഈ പങ്കാളിത്തത്തെ എന്താണ് വിളിക്കുന്നതെന്ന് ഈ ഭാഗം പറയുന്നു? |
-| Marathi | mr-IN | मायकोरायझा भागीदारीमध्ये झाडांसाठी बुरशीचे धागे काय गोळा करतात? |
-| Bengali | bn-IN | মাইকোরাইজা অংশীদারিত্বে গাছপালা ছত্রাককে কী সরবরাহ করে? |
-| Gujarati | gu-IN | ઝાડ માટે ફૂગના તાંતણા શું એકત્રિત કરે છે? |
-| Punjabi | pa-IN | ਫੰਗਲ ਧਾਗੇ ਰੁੱਖਾਂ ਲਈ ਕੀ ਇਕੱਠਾ ਕਰਦੇ ਹਨ? |
-| Odia | od-IN | ଶର୍କରା ବଦଳରେ ଗଛ ପାଇଁ କବକ ସୂତା କ'ଣ ସଂଗ୍ରହ କରେ? |
+```sh
+npm test
+npm run smoke
+npm run check:languages -- te-IN
+```
 
-Run [the live check](scripts/check-languages.js) with `npm run check:languages` or `npm run check:languages -- te-IN` for one language. This uses Sarvam credits.
+The last two commands use live credits. **API health** in the footer shows recent request IDs, status and latency. Run its live transliteration check to verify connectivity. A configured key alone does not prove availability.
 
-The check generates a lesson, reads its answer with Bulbul, transcribes it with Saaras and grades it. It checks the script and result. Test microphone quality separately on your device.
-
-## Try Telugu
-
-- Set **Chapter language** to Telugu and upload a printed page or open **The Hidden Forest**.
-- Check the text, select **Quick Explain**, then listen.
-- Select **Test my recall** and listen to the question.
-- Speak for up to 90 seconds or type. Use **Add speech** to continue. Check the transcript before grading.
-- Retry a missed answer. A correct answer schedules reviews under **Recall**.
-
-| Feature | Sarvam integration |
+| Capability | Sarvam integration |
 | --- | --- |
-| PDF and image transcription | Sarvam Document AI |
-| Lessons and feedback | Sarvam 105B |
-| Phonetic input | Sarvam Transliteration, with local spelling rules for Roman Telugu |
-| Other Indian language translations | Sarvam Translate |
-| Narration | Bulbul v4 Flash (Telugu), Bulbul v3 (fallback and other languages) |
-| Spoken answers | Saaras v4 |
+| Layout-aware PDF and image extraction | Document AI · sarvam-vision-v1 |
+| Stories, definitions, feedback and analogies | Token Factory · sarvam-105b |
+| Contextual language support | mayura:v1, sarvam-translate:v1 and Transliteration |
+| Pronunciation and narration | bulbul:v4-flash with bulbul:v3 fallback |
+| Voice recall | saaras:v4 |
 
-## Privacy
+## Code map
 
-- Connected mode sends pages, speech and answers to Sarvam.
-- Readings and reviews stay in this browser. Remove a reading from Library.
-- Calendar exports are snapshots. Reminders depend on your calendar settings.
-- Use HTTPS for hosted camera and microphone access. Keep API keys server-side.
+- `public/domain/` holds chunking, reading metrics, card scheduling, contracts and samples.
+- `public/storage/` migrates legacy data and stores a versioned browser snapshot.
+- `public/ui/` contains Focus Reader, deck management, recall, recording and diagnostics. Story and lesson views remain in `public/js/`.
+- `api/[action].js` and the local Node server share `server/route.js`. Workflows in `server/` use `providers/sarvam/` for requests, retries, caching and errors.
+
+## Limits and privacy
+
+- PDFs up to 3 MB and 50 pages. Page count is checked after extraction, which may incur charges. Images, TXT and MD up to 10 MB. Images are resized for the 3 MB request limit. Extracted text is limited to 300,000 characters. Choose up to 6,000 characters for an explanation or 80–6,000 for a story.
+- Study data stays in the current browser. Use one editing tab. JSON backs up cards only. Site-data deletion and storage quotas can affect persistence.
+- Live features send the relevant text, file or recording to Sarvam. Local samples and saved gap cards support practice without a key. Browser dictation may use a separate speech service.
+- Server logs omit content and credentials. Caches and rate limits are per process. The in-memory cache uses a ten-minute validity period. Add shared rate limiting and access controls before opening a paid service to large classes.

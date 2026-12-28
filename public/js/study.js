@@ -317,14 +317,20 @@ export function rewardMap(item, plan, esc) {
   const body = item.sample && item.topic === "Biology";
   const stops = body
     ? [t("Lung Port"), t("Haemoglobin Hall"), t("Guard Post"), t("Muscle Town")]
-    : item.scenes.slice(1).map((s) => s.heading);
+    : item.scenes
+        .slice(1)
+        .map((s, i) =>
+          item.readLang && item.readLang !== item.lang
+            ? item.reading?.scenes[i + 1]?.heading || t("Scene") + " " + (i + 2)
+            : s.heading,
+        );
   const icons = [
     "M24 4v18m0-8L12 25m12-11 12 11M18 12Q3 15 4 37Q18 43 18 29ZM30 12Q45 15 44 37Q30 43 30 29Z",
     "M4 18L24 5 44 18ZM6 40H42M10 23V35M24 23V35M38 23V35",
     "M24 4L41 11Q43 33 24 43Q5 33 7 11Z M16 22L23 29 33 17",
     "M4 40H44M8 40V18L18 9 28 18V40M28 23H40V40M15 40V28H21V40M34 23V5L44 9 34 13",
   ];
-  return `<div class="world"><div class="tag">${body ? "Bodyville" : esc(item.title)} · ${plan.done}/4 ${t("unlocked")}</div>
+  return `<div class="world"><div class="tag">${body ? "Bodyville" : esc(item.readTitle || item.title)} · ${plan.done}/4 ${t("unlocked")}</div>
  <ol>${stops.map((name, i) => `<li class="${i < plan.done ? "earned" : ""}"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="${i < plan.done ? icons[body ? i : 3] : "M12 20H36V40H12ZM17 20V13a7 7 0 0114 0V20M24 28V33"}"/></svg>${i < plan.done ? esc(name) : t("Review") + " " + (i + 1)}</li>`).join("")}</ol>
  <small>${plan.done ? t("Unlocked") + " · " + esc(stops[plan.done - 1]) : t("Complete a scheduled review to open the first stop.")}</small></div>`;
 }

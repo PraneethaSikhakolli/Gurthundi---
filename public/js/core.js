@@ -97,3 +97,34 @@ export function inputScript(text) {
     ) || "en-IN"
   );
 }
+
+// Require several independent facts before offering a five-scene story.
+export function readingMode(text) {
+  const headings =
+    text.match(
+      /(?:^|\n)[#*\s-]*(?:(?:professional|work|employment|relevant) experience|employment history|education|(?:technical |core )?skills|projects|certifications|internships|career objective|professional summary|qualifications|achievements|languages|references)\b/gi,
+    ) || [];
+  const contact =
+    /[^\s@]{1,70}@[^\s@]{1,128}\.\S+|linkedin\.com\/in\/|github\.com\/|(?:\+?\d[ ()-]*){10,}/i.test(
+      text,
+    );
+  if (
+    /^\s*[#* ]*(?:r[eé]sum[eé]|curriculum vitae|cv|invoice|receipt|bank statement|tax invoice)\s*(?:$|[:#\n])/im.test(
+      text,
+    ) ||
+    (contact &&
+      /\b(?:experience|skills|education|internships|projects|employment|certifications|objective)\b/i.test(
+        text,
+      )) ||
+    new Set(headings.map((s) => s.trim().toLowerCase())).size >= 3 ||
+    /\b(?:invoice (?:no|number)|amount due|subtotal)\b[\s:#.-]*\d/i.test(text)
+  )
+    return "reference";
+  const facts = text
+    .split(/\n+|(?<!etc\.)(?<=[.!?।])\s+/u)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 12 && /\p{L}/u.test(line));
+  return text.trim().length >= 80 && new Set(facts).size >= 5
+    ? "story"
+    : "brief";
+}

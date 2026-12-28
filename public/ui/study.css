@@ -1,0 +1,246 @@
+.starters {
+  margin: 32px 0;
+}
+.starters h2,
+.deck h3,
+.reviewDeck h3 {
+  font-size: 26px;
+  letter-spacing: -0.035em;
+}
+.starters > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.starters button,
+.reviewDeck,
+.deck {
+  background: #fffefa;
+  border: 1px solid #dce3d9;
+  border-radius: 18px;
+  padding: 20px;
+  text-align: left;
+}
+.starters button {
+  align-items: start;
+  flex-direction: column;
+  justify-content: start;
+  gap: 6px;
+}
+.starters b {
+  font:
+    normal 21px/1.27 Georgia,
+    serif;
+}
+.starters small,
+.deckTools button,
+.focusHead,
+.trace small {
+  color: var(--green);
+}
+.focusHead,
+.reviewDeck,
+.deckTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.focusHead {
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+.focusHead select,
+.actions select {
+  padding: 6px;
+  max-width: 140px;
+}
+.chunkProgress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--green);
+}
+.reader .panel:has(.focusText) {
+  max-width: 790px;
+  margin-inline: auto;
+}
+.reader .focusText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    clamp(18px, 2vw, 22px)/1.85 Georgia,
+    serif;
+  max-width: 64ch;
+  margin: 24px 0;
+}
+.focusText .token {
+  display: inline;
+  appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.focusText .hint,
+.focusText .token:hover,
+.focusText .token:focus-visible {
+  background: #fcf0c6;
+  text-decoration: underline;
+  text-decoration-color: #a55929;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+#phrase:not([hidden]) {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 14px;
+  background: var(--green);
+  color: white;
+  border-radius: 16px;
+  z-index: 3;
+}
+.deckTools {
+  justify-content: flex-start;
+  gap: 6px 16px;
+}
+.deckTools button,
+#toast button {
+  padding: 10px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.deckTools button[aria-pressed="true"] {
+  font-weight: 750;
+  text-decoration-thickness: 2px;
+}
+#clearShelf,
+[data-remove] {
+  color: #8e3b23;
+}
+#toast button {
+  margin-left: 14px;
+  color: white;
+}
+.reviewDeck,
+.deck {
+  margin: 22px 0;
+  background: #eff5ec;
+}
+.deck article,
+.trace {
+  padding: 12px 0;
+  border-top: 1px solid #cfdacc;
+  overflow-wrap: anywhere;
+}
+.deck summary {
+  margin: 14px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.deck small,
+.trace small {
+  display: block;
+}
+#cue,
+.sense,
+.context,
+.focusHead h2,
+#recapText,
+#wordResult {
+  overflow-wrap: anywhere;
+}
+.sense,
+.context,
+#wordResult:not(:empty),
+#recapText:not(:empty) {
+  padding: 14px;
+  background: #ecf4eb;
+  border-radius: 14px;
+  margin-top: 14px;
+}
+.sense p {
+  margin: 3px 0 14px;
+  line-height: 1.65;
+}
+#wordResult .meaning {
+  background: #fffefa;
+}
+.reader .actions label {
+  font-size: 14px;
+}
+footer button + button {
+  margin-left: 20px;
+}
+.measures {
+  flex-wrap: wrap;
+}
+#input .choices {
+  flex-wrap: wrap;
+}
+@media (max-width: 720px) {
+  .starters > div {
+    grid-template-columns: 1fr;
+  }
+  .starters button,
+  .deck,
+  .reviewDeck {
+    padding: 15px;
+  }
+  .reader .panel:has(.focusText) {
+    padding: 17px;
+  }
+  .deckTools button,
+  .actions button,
+  .reader .actions label {
+    min-height: 44px;
+  }
+  .reader .row {
+    flex-wrap: wrap;
+  }
+  #input .choices button {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .deck .row {
+    align-items: flex-start;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .starters button:hover {
+    transform: translateY(-2px);
+  }
+  .sense,
+  #wordResult:not(:empty) {
+    animation: studyIn 0.26s ease-out;
+  }
+  @keyframes studyIn {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+}
+
+#phrase[hidden],
+.deck [hidden] {
+  display: none;
+}
+#toast:has(button) {
+  z-index: 12;
+}
+.reader:has(.focusText) .focusHead label {
+  max-width: 100%;
+}
+.reader:has(.focusText) h2 {
+  overflow-wrap: anywhere;
+}
+#input .choices[hidden] {
+  display: none;
+}

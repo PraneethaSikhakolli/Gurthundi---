@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
+    "smoke": "node --experimental-strip-types scripts/sarvam-smoke.ts",
     "test": "node --test",
     "check:languages": "node scripts/check-languages.js"
   },

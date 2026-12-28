@@ -8,7 +8,7 @@ export function storyShelf(examples, btn, icon, lang) {
         if (s.lang !== (lang === "te-IN" ? "te-IN" : "en-IN")) return "";
         const local = s.lang === lang || s.topic === "Biology";
         return btn(
-          "story-" + i,
+          s.topic === "Biology" ? "bodyville" : "story-" + i,
           `<span class="cover" aria-hidden="true">${["Ⅰ", "ఆ", "✚", "⇄", "✚", "⇄"][i]}</span><span><span class="tag">${t(s.topic)}</span><b>${t(s.label)}</b><small>${local ? t("5 scenes") : t("Try this passage")}</small></span>${icon("right")}`,
           "",
           "storyTile",
@@ -19,6 +19,23 @@ export function storyShelf(examples, btn, icon, lang) {
 
 function sceneText(s, lang, esc) {
   return `<h3>${esc(s.heading)}</h3><p>${esc(s.body)}</p>${meaningBlock(s, lang, esc, false)}`;
+}
+export function pinControls(item, btn) {
+  const saved = item.pinned || [];
+  return (
+    btn(
+      "pinFact",
+      saved.includes(item.slide || 0) ? "Unpin fact" : "Pin this fact",
+      "book",
+    ) +
+    (saved.length
+      ? btn(
+          "practisePins",
+          t("Practise pinned facts") + " · " + saved.length,
+          "recall",
+        )
+      : "")
+  );
 }
 export function storyPage(item, btn, esc) {
   return `<div class="story" data-scene="${(item.slide || 0) + 1}" lang="${item.lang === "od-IN" ? "or-IN" : item.lang}">${storyContent(item, btn, esc)}</div>`;
@@ -38,6 +55,7 @@ export function storyContent(item, btn, esc) {
  <div class="row">${i ? btn("prevSlide", "Back", "back", "secondary") : "<span></span>"}${i < 4 ? btn("nextSlide", "Next", "right", "primary") : btn("beginQuiz", "Take quiz", "recall", "primary")}</div>
  </div><aside class="evidence">
  <div class="tag">${t("Source")} · 0${i + 1}</div><blockquote>${esc(source)}</blockquote>
+ <div class="pins">${pinControls(item, btn)}</div>
  <div class="tag">${t("Character key")}</div>
  ${item.cast.map((c) => `<p><b>${esc(c.name)}</b><br>${esc(c.role)}</p>`).join("")}
  </aside></div>

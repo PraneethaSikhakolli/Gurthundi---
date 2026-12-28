@@ -1,3 +1,5 @@
+import { db, newCard, saveCard } from "../storage/library.js";
+import { metrics, evidence } from "../domain/study.js";
 import { convertButton } from "./input.js";
 import { date, languages, matchesScript } from "./core.js";
 import { t } from "./i18n.js";
@@ -7,7 +9,7 @@ export function elapsed(start, end, lastActive, visible) {
   if (!visible || end - start > 5000) return 0;
   return Math.max(0, Math.min(end, lastActive + 60000) - start);
 }
-const stats = () => JSON.parse(localStorage.readingLog || "{}");
+const stats = () => db.data.log;
 const goal = () =>
   [5, 10, 15].includes(Number(localStorage.readGoal))
     ? Number(localStorage.readGoal)
@@ -17,11 +19,14 @@ const clock = (ms) =>
   ":" +
   String(Math.floor(ms / 1000) % 60).padStart(2, "0");
 function update(change) {
-  const log = stats();
+  const log = {
+    ...stats(),
+    [date()]: stats()[date()] ? { ...stats()[date()] } : undefined,
+  };
   const day = (log[date()] ??= { ms: 0, finished: 0, right: 0, total: 0 });
   change(day);
   if (day.ms >= goal() * 60000) day.reached = true;
-  localStorage.readingLog = JSON.stringify(log);
+  db.patch({ log });
   return day;
 }
 let stop = () => {};
@@ -37,14 +42,17 @@ export function watchReading(item) {
   const options = { signal: controller.signal, passive: true };
   let last = Date.now(),
     active = last,
-    previousScroll;
+    previousScroll,
+    spanDay;
   const mark = () => {
     if (!document.hasFocus() || previousScroll === scrollY) return;
     previousScroll = scrollY;
-    localStorage.readPosition = JSON.stringify({
-      id: item.id,
-      slide: item.slide || 0,
-      scroll: Math.round(scrollY),
+    db.patch({
+      position: {
+        id: item.id,
+        slide: item.slide || 0,
+        scroll: Math.round(scrollY),
+      },
     });
   };
   mark();
@@ -59,7 +67,15 @@ export function watchReading(item) {
       rect.bottom > 0;
     const ms = elapsed(last, now, active, visible);
     last = now;
-    const day = ms ? update((d) => (d.ms += ms)) : stats()[date()];
+    if (!ms) spanDay = null;
+    const day = ms
+      ? update((d) => {
+          d.ms += ms;
+          d.spanMs = (d.spanMs || 0) + ms;
+          if (spanDay !== date()) d.spans = (d.spans || 0) + 1;
+          spanDay = date();
+        })
+      : stats()[date()];
     const total = day?.ms || 0;
     meter.textContent =
       clock(total) +
@@ -87,14 +103,22 @@ export function watchReading(item) {
     "visibilitychange",
     () => {
       last = Date.now();
+      spanDay = null;
       if (!document.hidden) active = last;
     },
     options,
   );
   tick();
   const timer = setInterval(() => {
-    tick();
-    mark();
+    try {
+      tick();
+      mark();
+    } catch (e) {
+      clearInterval(timer);
+      controller.abort();
+      meter.textContent = e.message;
+      stop = () => {};
+    }
   }, 1000);
   stop = () => {
     clearInterval(timer);
@@ -117,14 +141,15 @@ export function finishReading(item) {
     update((d) => d.finished++);
   }
   if (item.scenes) item.slide = 0;
-  localStorage.removeItem("readPosition");
+  db.patch({ position: null });
 }
 export function readingBar(items, esc) {
-  const mark = JSON.parse(localStorage.readPosition || "null"),
+  const mark = db.data.position,
     last = items.find((x) => x.id === mark?.id);
   const ms = stats()[date()]?.ms || 0;
+  const suggested = metrics(stats()).suggested;
   return `<section class="daily">
- <div class="dailyGoal"><label>${t("Daily goal")} <select id="readGoal" aria-label="${t("Daily goal")}">${[5, 10, 15].map((n) => `<option value="${n}" ${goal() === n ? "selected" : ""}>${n} ${t("min")}</option>`).join("")}</select></label>
+ <div class="dailyGoal">${suggested > goal() ? `<small>Ready for ${suggested} min? Adjust your goal.</small>` : ""}<label>${t("Daily goal")} <select id="readGoal" aria-label="${t("Daily goal")}">${[5, 10, 15].map((n) => `<option value="${n}" ${goal() === n ? "selected" : ""}>${n} ${t("min")}</option>`).join("")}</select></label>
  <div><small>${t("Today")} · ${clock(ms)}</small><progress value="${ms}" max="${goal() * 60000}"></progress></div></div>
  ${last ? `<button class="continue" data-do="continueReading"><span>${t("Continue reading")}<b>${esc(last.title)} ${last.scenes ? " · " + (mark.slide + 1) + "/5" : ""}</b></span>${icon("right")}</button>` : ""}
  <button data-do="library" class="gardenLink">${garden(items)}<span>${t("Reading garden")}</span>${icon("right")}</button></section>`;
@@ -146,6 +171,7 @@ if (typeof document !== "undefined")
 const subjects = [
   "Nature",
   "Biology",
+  "Editorial",
   "History",
   "Computing",
   "Science",
@@ -229,11 +255,14 @@ function report(items) {
   const days = week(stats());
   const sum = (key) => days.reduce((n, d) => n + d[key], 0);
   const high = Math.max(goal() * 60000, ...days.map((d) => d.ms));
+  const info = metrics(stats());
   const measures = [
+    ["Focus words completed", info.words],
+    ["Average reading span", clock(info.average)],
     ["Reading time", clock(sum("ms"))],
     ["Chapters finished", sum("finished")],
     ["Correct answers", sum("right") + "/" + sum("total")],
-    ["Reading days", days.filter((d) => d.ms >= 1000).length + "/7"],
+    ["Reading days", days.filter((d) => d.ms >= 60000).length + "/7"],
   ];
   return `<section class="report"><div class="garden"><h3>${t("Reading garden")}</h3><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${garden(items)}</div>
  <div class="week"><h3>${t("Last 7 days")}</h3><div class="bars">${days.map((d) => `<button class="dayBar" type="button" aria-label="${format.format(new Date(d.day + "T12:00:00"))} · ${duration(d.ms, locale)}"><i style="height:${d.ms ? Math.max(3, (d.ms / high) * 48) : 1}px"></i>${d.day.slice(8)}</button>`).join("")}</div>
@@ -257,16 +286,13 @@ export function libraryView(main, items, esc) {
             (marked.checked && entry.bookmark == null)
           )
             return "";
-          return `<button data-do="shelf-${i}" class="volume storyTile"><span class="cover">${icon("book")}</span><span><small>${t(subject)} · ${languages[entry.readLang || entry.lang]}</small><b>${esc(entry.readTitle || entry.title)}</b><small>${entry.run ? t("Resume quiz") : entry.finished ? "✓ " + t("Finished") : entry.scenes ? t("Scene") + " " + ((entry.bookmark ?? entry.slide ?? 0) + 1) + "/5" : t("Quick Explain")}</small></span>${entry.bookmark != null ? '<i class="ribbon"></i>' : ""}</button>`;
+          return `<button data-do="shelf-${i}" class="volume storyTile"><span class="cover">${icon("book")}</span><span><small>${t(subject)} · ${languages[entry.readLang || entry.lang]}</small><b>${esc(entry.readTitle || entry.title)}</b><small>${entry.run ? t("Resume quiz") : entry.finished ? "✓ " + t("Finished") : entry.scenes ? t("Scene") + " " + ((entry.bookmark ?? entry.slide ?? 0) + 1) + "/5" : entry.focus ? "Focus Reader" : t("Quick Explain")}</small></span>${entry.bookmark != null ? '<i class="ribbon"></i>' : ""}</button>`;
         })
         .join("") ||
       `<p>${t(marked.checked ? "No bookmarks yet." : "Start with a page or a sample reading.")}</p>`;
   };
   filter.onchange = marked.onchange = render;
   render();
-  main
-    .querySelector(".reader")
-    .insertAdjacentHTML("beforeend", wordsList(items, esc));
 }
 export function bindSubject(item, save) {
   const input = document.querySelector("#chapterSubject");
@@ -296,15 +322,6 @@ export function readingAction(
   if (action !== "words") return false;
   wordDialog(item, save, api, esc, live, view);
   return true;
-}
-
-function wordsList(items, esc) {
-  const words = items.flatMap((i) =>
-    (i.words || []).filter((w) => matchesScript(w.meaning, w.lang || i.lang)),
-  );
-  return words.length
-    ? `<details><summary>${t("Saved words")} · ${words.length}</summary>${words.map(({ word, meaning }) => `<p><b>${esc(word)}</b> · ${esc(meaning)}</p>`).join("")}</details>`
-    : "";
 }
 
 export function vocabulary(text) {
@@ -354,8 +371,12 @@ function wordDialog(item, save, api, esc, live, view) {
     const button = e.target.closest("[data-word]");
     if (!button || picker.inert) return;
     const word = words[Number(button.dataset.word)];
-    const saved = item.words?.find(
-      (w) => w.word === word && (w.lang || item.lang) === view.lang,
+    const saved = db.data.cards.find(
+      (w) =>
+        w.kind !== "concept" &&
+        w.word === word &&
+        w.lang === view.lang &&
+        w.sentence === evidence(context, word),
     );
     const known = matchesScript(saved?.meaning, view.lang) ? saved : null;
     add.hidden = true;
@@ -382,13 +403,28 @@ function wordDialog(item, save, api, esc, live, view) {
       add.disabled = Boolean(saved);
       add.textContent = t(saved ? "Saved" : "Save word");
       add.onclick = () => {
-        (item.words ??= []).push({ word, meaning, lang: view.lang });
-        save();
+        try {
+          db.patch({
+            cards: saveCard(
+              db.data.cards,
+              newCard({
+                word,
+                meaning,
+                lang: view.lang,
+                sentence: evidence(context, word),
+                source: item.title,
+              }),
+            ),
+          });
+        } catch (error) {
+          status.textContent = error.message;
+          return;
+        }
         add.disabled = true;
         add.textContent = t("Saved");
       };
-    } catch {
-      status.textContent = t("Try another word.");
+    } catch (error) {
+      status.textContent = error.message || t("Try another word.");
     } finally {
       picker.inert = false;
       search.disabled = false;

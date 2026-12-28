@@ -92,9 +92,10 @@ export async function generateStory(text, language, chat, useOutline = false) {
   const plan = sample
     ? {}
     : await chat(
-        `Identify the subject of this passage. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. Return JSON {"lines":[1,2,3,4,5],"outline":["action","setback","choice","effect","resolution"],"cast":"two recurring nicknames with roles"}.`,
+        `Identify the subject of this passage. For a personal résumé, CV, job application, receipt, invoice, timetable, form or list of contact details return only {"reference":true}. Otherwise treat it as study material. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. Return JSON {"lines":[1,2,3,4,5],"outline":["action","setback","choice","effect","resolution"],"cast":"two recurring nicknames with roles"}.`,
         { numberedPassage: numbered },
       );
+  if (plan.reference === true) return { reference: true };
   const picks = Array.isArray(plan.lines)
     ? plan.lines.map(Number).sort((a, b) => a - b)
     : [];

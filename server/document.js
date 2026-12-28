@@ -1,3 +1,9 @@
+import {
+  call,
+  models,
+  requireResult,
+  AppError,
+} from "../providers/sarvam/client.js";
 import { setTimeout as delay } from "node:timers/promises";
 
 // Keep the job ID and all signed result URLs on the server.
@@ -7,7 +13,11 @@ export async function parseDocument(data, language, key) {
       data,
     );
   if (!match || match[2].length > 4_000_000)
-    throw Error("Choose a PDF or image up to 3 MB.");
+    throw new AppError(
+      "INVALID_INPUT",
+      400,
+      "Choose a PDF or image up to 3 MB.",
+    );
   const bytes = Buffer.from(match[2], "base64"),
     pdf = match[1] === "application/pdf";
   if (
@@ -15,7 +25,7 @@ export async function parseDocument(data, language, key) {
       ? !bytes.subarray(0, 5).equals(Buffer.from("%PDF-"))
       : !bytes.subarray(0, 2).equals(Buffer.from([255, 216]))
   )
-    throw Error("Invalid document.");
+    throw new AppError("INVALID_INPUT", 400, "Invalid document.");
   const form = new FormData();
   form.append(
     "file",
@@ -25,39 +35,46 @@ export async function parseDocument(data, language, key) {
   form.append("language", language);
   form.append("output_format", "json");
   const signal = AbortSignal.timeout(110000);
-  async function request(path, body) {
-    const response = await fetch(
-      "https://api.sarvam.ai/doc-ai/v1/job/" + path,
-      {
-        method: body ? "POST" : "GET",
-        body,
-        signal,
-        headers: { "api-subscription-key": key },
-      },
-    );
-    if (!response.ok)
-      throw Error(
-        "Document AI could not read this file. Try a smaller excerpt.",
-      );
-    return response.json();
-  }
+  form.append("model", models.vision);
+  const request = (path, body) =>
+    call("doc-ai/v1/job/" + path, body, { signal, token: key, retry: !body });
   const { job_id: id } = await request("parse", form);
   if (!/^[\w-]+$/.test(id || "")) throw Error("Invalid document job.");
   for (;;) {
     const { status } = await request(id + "/status");
+    requireResult(typeof status === "string");
     if (status === "completed") break;
     if (["partially_completed", "failed", "rejected"].includes(status))
-      throw Error("Some pages could not be read. Try a smaller excerpt.");
+      throw new AppError(
+        "UPSTREAM_UNAVAILABLE",
+        502,
+        "Some pages could not be read. Try a smaller excerpt.",
+      );
     await delay(1800, undefined, { signal });
   }
   const { documents } = await request(id + "/results");
+  requireResult(
+    Array.isArray(documents?.[0]?.pages) && documents[0].pages.length > 0,
+  );
+  if (documents[0].pages.length > 50)
+    throw new AppError(
+      "INVALID_INPUT",
+      400,
+      "Choose a PDF of 50 pages or fewer.",
+    );
   const pages = documents[0].pages.sort((a, b) => a.page_num - b.page_num);
   const sections = [];
   let part = [];
   for (const page of pages) {
+    requireResult(
+      Number.isInteger(page.page_num) && Array.isArray(page.blocks),
+    );
     for (const block of page.blocks.sort(
       (a, b) => a.reading_order - b.reading_order,
     )) {
+      requireResult(
+        block && (block.text == null || typeof block.text === "string"),
+      );
       const text = block.text?.trim();
       if (
         !text ||
