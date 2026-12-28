@@ -220,6 +220,34 @@ const lens =
   path("M14 14L34 34", "none", ink, 9) +
   '<circle r="21" fill="none" stroke="#163e39" stroke-width="5"/>';
 const symbols = {
+  palace:
+    path("M-45 32H45M-38 24H38", "none", ink, 6) +
+    repeat(4, (i) =>
+      place(-30 + i * 20, 0, path("M0 -14V20", "none", "#bc7944", 10)),
+    ) +
+    path("M-45 -15L0 -42 45 -15Z", gold, ink),
+  inscription:
+    path("M-33 35V-18Q-28 -46 10 -40L32 -24V35Z", "#dfbd8b", ink, 3) +
+    repeat(4, (i) =>
+      place(0, -18 + i * 12, path("M-19 0H-9M-2 0H18", "none", "#85462a", 4)),
+    ),
+  shield:
+    path(
+      "M-33 -26L0 -39 33 -26Q33 18 0 39Q-33 18 -33 -26Z",
+      "#ad543b",
+      ink,
+      3,
+    ) + circle(0, -4, 13, gold),
+  peace:
+    path("M-31 32L25 -27", "none", ink, 4) +
+    repeat(3, (i) =>
+      place(
+        -20 + i * 15,
+        20 - i * 15,
+        path("M0 0Q-25 -8 -16 -30Q1 -21 0 0M0 0Q10 22 32 12Q22 -4 0 0", green),
+      ),
+    ),
+
   page: sheet,
   tree: place(0, 39, tree),
   sun: circle(0, 0, 30, gold),
@@ -365,7 +393,7 @@ function diagram(item, i, move) {
     /\bRAG\b|retrieval[- ]augmented|retriever|external sources|training data/i.test(
       item.text || text,
     );
-  const [left, right, action, a, b] =
+  let [left, right, action, a, b] =
     Array.isArray(s.visual) && s.visual.every((v) => typeof v === "string")
       ? s.visual
       : [];
@@ -381,35 +409,31 @@ function diagram(item, i, move) {
     )
   )
     return waterScene(text, move) + caption(320, s.heading);
-  // Use concrete pictures only when supported by the source. Otherwise
-  // animate the two labelled concepts without inventing scenery.
-  const hints = {
-    tree: /plant|tree|leaf|leaves|root|forest/i,
-    sun: /sun|solar|light/i,
-    water: /water|lake|river|rain/i,
-    data: /data|comput|digital/i,
-    page: /book|paper|text|page|document/i,
-    person: /person|people|human|student|reader/i,
-    place: /region|mountain|land|place/i,
-    answer: /answer|reply/i,
-    search: /find|look|search/i,
-    idea: /idea|thought/i,
-  };
-  const icon = (key, n) =>
-    Object.hasOwn(hints, key) && hints[key].test(text)
-      ? symbols[key]
-      : circle(0, 0, 36, n === 1 ? green : gold) +
-        circle(0, 0, 27, cream) +
-        '<text y="9" font-size="26" text-anchor="middle" fill="#163e39">' +
-        n +
-        "</text>";
-  if (!a || !b) {
-    return (
-      place(320, 65, sheet) +
-      move(lens, [228, 39], [343, 76], 0.1) +
-      caption(320, s.heading)
-    );
+  // Older saved stories can lack visual codes. Derive a local scene from the excerpt.
+  if (!a?.trim() || !b?.trim()) {
+    const motifs = [
+      [/edict|inscription|శాసన|शिलालेख/i, "inscription"],
+      [/war|battle|యుద్ధ|युद्ध/i, "shield"],
+      [/non.?violence|peace|అహింస|अहिंसा/i, "peace"],
+      [/capital|empire|emperor|king|రాజధాని|సామ్రాజ్య|सम्राट/i, "palace"],
+      [/Pataliputra|Ujjain|Taxila|Kalinga|city|నగర|नगर/i, "place"],
+      [/computer|network|TCP|protocol|డేటా/i, "data"],
+      [/tree|leaf|plant|చెట్టు/i, "tree"],
+      [/river|ocean|water|నీరు/i, "water"],
+    ];
+    const matches = motifs
+      .filter(([pattern]) => pattern.test(text))
+      .map(([, key]) => key);
+    left = matches[0] || "page";
+    right = matches[1] || ["person", "search", "idea", "answer", "page"][i];
+    action = /versus|whereas|compared/i.test(text)
+      ? "compare"
+      : /from|to |through/i.test(text)
+        ? "flow"
+        : "focus";
+    a = b = "";
   }
+  const icon = (key) => (Object.hasOwn(symbols, key) ? symbols[key] : sheet);
   const x = 130,
     y = 510;
   let art = place(x, 71, icon(left, 1)) + place(y, 71, icon(right, 2));
@@ -435,7 +459,9 @@ function diagram(item, i, move) {
         0.08,
       ) + move(lens, [285, 47], [501, 64], 0.16);
   }
-  return art + caption(x, a) + caption(y, b);
+  return (
+    art + (a && b ? caption(x, a) + caption(y, b) : caption(320, s.heading))
+  );
 }
 
 export function illustration(item, i, t) {

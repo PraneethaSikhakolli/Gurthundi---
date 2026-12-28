@@ -211,3 +211,24 @@ test("Placeholder headings and invented counts are rejected before publication",
   );
   assert.equal(drafts, 2);
 });
+
+import { illustration } from "../public/js/scenes.js";
+test("Missing history metadata still draws distinct scenes, with escaped labels", () => {
+  const scenes = [
+    "The emperor ruled from Pataliputra.",
+    "Kalinga war",
+    "Rock Edict 13",
+    "Non-violence",
+  ].map((excerpt) => ({ excerpt, heading: "<unsafe>" }));
+  const drawings = scenes.map((_, i) => illustration({ scenes }, i, 1));
+  assert.equal(new Set(drawings).size, 4);
+  assert.ok(
+    drawings.every(
+      (svg) => !svg.includes("<unsafe>") && !svg.includes("undefined"),
+    ),
+  );
+  const visual = ["tree", "sun", "flow", "చెట్టు", "సూర్యుడు"];
+  const svg = illustration({ scenes: [{ excerpt: "చెట్టు", visual }] }, 0, 1);
+  assert.match(svg, /చెట్టు/);
+  assert.doesNotMatch(svg, />1<\/text>/);
+});
