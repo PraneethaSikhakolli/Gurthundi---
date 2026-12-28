@@ -213,3 +213,15 @@ test("Recall anchors preserve the source script, case and sentence boundary", as
   assert.equal(sourcePhrase("A (B) value.", "(B)"), "(B)");
   assert.equal(sourcePhrase("నీరు ఆవిరి అవుతుంది.", "ఆవిరి"), "ఆవిరి");
 });
+
+import { termParts } from "../public/domain/study.js";
+test("Only whole terms and phrases are marked and masked across scripts", () => {
+  assert.equal(
+    blank("Evaporation, evaporation and preevaporation.", "evaporation"),
+    "_____, _____ and preevaporation.",
+  );
+  assert.equal(blank("నీటిలో", "నీటి"), "");
+  assert.equal(blank("నీటి ఆవిరి, నీటి ఆవిరిలో", "నీటి ఆవిరి"), "_____, నీటి ఆవిరిలో");
+  assert.equal(blank("जल  चक्र और जल चक्रवात", "जल चक्र"), "_____ और जल चक्रवात");
+  assert.equal(termParts("C++ (C++)", "C++").length, 5);
+});

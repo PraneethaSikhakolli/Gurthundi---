@@ -68,19 +68,26 @@ export function evidence(text, word) {
       ?.trim() || ""
   );
 }
-export function blank(sentence, word) {
-  if (!word || !sentence.includes(word)) return "";
-  const at = sentence.indexOf(word);
-  const edge = /[\p{L}\p{M}\p{N}]/u;
-  const hidden = sentence.replaceAll(word, (match, i) =>
-    edge.test(sentence[i - 1] || "") ||
-    edge.test(sentence[i + word.length] || "")
-      ? match
-      : "_____",
+// Include combining marks and Indic joiners in whole-word boundaries.
+export function termParts(sentence, term) {
+  const text = sentence.normalize("NFC");
+  if (!term?.trim()) return [text];
+  const needle = term
+    .trim()
+    .normalize("NFC")
+    .split(/\s+/)
+    .map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("\\s+");
+  const edge = "[\\p{L}\\p{M}\\p{N}\\u200c\\u200d]";
+  return text.split(
+    new RegExp("(?<!" + edge + ")(" + needle + ")(?!" + edge + ")", "giu"),
   );
-  return hidden === sentence
-    ? sentence.slice(0, at) + "_____" + sentence.slice(at + word.length)
-    : hidden;
+}
+export function blank(sentence, word) {
+  const parts = termParts(sentence, word);
+  return parts.length === 1
+    ? ""
+    : parts.map((s, i) => (i % 2 ? "_____" : s)).join("");
 }
 export function sameAnswer(a, b) {
   const clean = (s) =>

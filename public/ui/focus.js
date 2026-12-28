@@ -1,7 +1,13 @@
 import { t } from "../js/i18n.js";
 import { documentParts } from "../domain/document.js";
 import { readings } from "../domain/samples.js";
-import { chunks, sentences, wordCount } from "../domain/study.js";
+import {
+  chunks,
+  sentences,
+  wordCount,
+  termParts,
+  sameAnswer,
+} from "../domain/study.js";
 import { date, languages } from "../js/core.js";
 import { newCard, saveCard } from "../storage/library.js";
 import { play, silence } from "./client.js";
@@ -80,12 +86,18 @@ export function focusView(item, env) {
     part = parts[n],
     preset = readings[item.preset];
   const tokens = (sentence) =>
-    sentence
-      .split(/([\p{L}\p{N}][\p{L}\p{M}\p{N}’'-]*)/gu)
-      .map((w, i) =>
-        i % 2
-          ? `<button class="token${w === preset?.term ? " hint" : ""}">${esc(w)}</button>`
-          : esc(w),
+    termParts(sentence, preset?.term)
+      .map((part, index) =>
+        index % 2
+          ? `<button class="token hint">${esc(part)}</button>`
+          : part
+              .split(
+                /([\p{L}\p{N}][\p{L}\p{M}\p{N}\u200c\u200d]*(?:[’'-][\p{L}\p{M}\p{N}]+)*)/gu,
+              )
+              .map((w, i) =>
+                i % 2 ? `<button class="token">${esc(w)}</button>` : esc(w),
+              )
+              .join(""),
       )
       .join("");
   const markup =
@@ -241,6 +253,9 @@ export function focusView(item, env) {
   };
   async function lookup(word, sentence, anchor) {
     silence();
+    for (const node of region.querySelectorAll(".hint"))
+      node.classList.remove("hint");
+    anchor?.classList.add("hint");
     const lang = item.lang;
     const saved = db.data.cards.find(
       (c) =>
@@ -251,7 +266,11 @@ export function focusView(item, env) {
     );
     if (modal.open) modal.close();
     openDialog(`<div class="focusHead"><h2>${esc(word)}</h2><button data-do="close">Close</button></div>
-  <p class="context">${esc(sentence)}</p><div class="deckTools"><button id="pronounce">▶ Pronounce</button><button id="sayLine">▶ Play sentence</button></div>
+  <p class="context">${termParts(sentence, word)
+    .map((v, i) => (i % 2 ? "<mark>" + esc(v) + "</mark>" : esc(v)))
+    .join(
+      "",
+    )}</p><div class="deckTools"><button id="pronounce">▶ Pronounce</button><button id="sayLine">▶ Play sentence</button></div>
   <small class="audioError" role="alert"></small><div class="sense" role="status">Reading the context…</div>`);
     modal.classList.add("wordCard");
     const position = () => {
@@ -299,7 +318,10 @@ export function focusView(item, env) {
     sound($("#pronounce"), word);
     sound($("#sayLine"), sentence);
     try {
-      const sample = preset?.term === word && ["en-IN", "te-IN"].includes(lang);
+      const sample =
+        preset &&
+        sameAnswer(preset.term, word) &&
+        ["en-IN", "te-IN"].includes(lang);
       const info =
         (saved?.english ? saved : null) ||
         (!live && sample
