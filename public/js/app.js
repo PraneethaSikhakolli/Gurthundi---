@@ -617,6 +617,16 @@ function practiceText(key) {
 }
 async function preparePractice() {
   const lang = practiceLang();
+  if (item.sample && !item.practice?.verified) delete item.practice;
+  if (
+    !item.sample &&
+    !item.quizVerified &&
+    !item.questions?.every((q) => q.blank && q.question.includes("_____"))
+  ) {
+    delete item.practice;
+    delete item.questions;
+    delete item.run;
+  }
   if (item.practice?.lang === lang) return item.practice;
   const facts = item.scenes.map((s) => s.meaning || s.excerpt);
   let material;
@@ -628,8 +638,12 @@ async function preparePractice() {
       else {
         try {
           item.questions = (
-            await api("questions", { lang: item.lang, facts })
+            await api("questions", {
+              lang: item.lang,
+              facts: item.scenes.map((s) => s.excerpt),
+            })
           ).questions;
+          item.quizVerified = true;
         } catch (e) {
           notify(e.message + " Using local fill-in-the-blank practice.");
           item.questions = blanks(item);
@@ -640,12 +654,12 @@ async function preparePractice() {
     if (lang === item.lang) return { lang, facts, questions: item.questions };
     const translated = await api("questions", {
       lang,
-      facts,
+      facts: item.scenes.map((s) => s.excerpt),
       questions: item.questions,
     });
     material = { lang, ...translated };
   }
-  item.practice = material;
+  item.practice = { ...material, verified: true };
   save();
   return material;
 }

@@ -51,6 +51,10 @@ test("Sarvam request flow with mock responses only", async (t) => {
     const b = JSON.parse(opts.body);
     switch (b.model) {
       case "sarvam-105b":
+        if (JSON.parse(b.messages[1].content).rows)
+          return response(
+            JSON.stringify({ checks: [{ supported: true, quote: "Trees" }] }),
+          );
         return response(
           JSON.stringify(
             b.messages[1].content.includes("reply")
@@ -58,14 +62,16 @@ test("Sarvam request flow with mock responses only", async (t) => {
               : {
                   title: "Trees",
                   explanation: page,
-                  question: "What do trees give?",
+                  question: "చెట్లు ఏమిస్తాయి?",
                   answer: "చక్కెర",
                 },
           ),
         );
       case "sarvam-translate:v1":
         assert.equal(b.target_language_code, "hi-IN");
-        return Response.json({ translated_text: "चीनी" });
+        return Response.json({
+          translated_text: b.input.endsWith("?") ? "पेड़ क्या देते हैं?" : "चीनी",
+        });
       case "bulbul:v3":
         return Response.json({
           audios: [
@@ -108,7 +114,9 @@ test("each topic is taught separately and recall sees only the explanations", as
   t.mock.method(globalThis, "fetch", async (_, opts) => {
     const input = JSON.parse(JSON.parse(opts.body).messages[1].content);
     let result;
-    if (input.passage) {
+    if (input.rows)
+      result = { checks: [{ supported: true, quote: "One more fact." }] };
+    else if (input.passage) {
       const second = input.passage.startsWith("Second topic");
       if (!second) assert(!input.passage.includes("Second topic"));
       result = { explanation: paragraphs[second ? 1 : 0] };

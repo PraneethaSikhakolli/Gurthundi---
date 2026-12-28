@@ -1,3 +1,4 @@
+import { verifyQuiz } from "./evidence.js";
 import { romanizeTelugu } from "./telugu.js";
 import { parseDocument } from "./document.js";
 import { generateStory, addMeanings } from "./story.js";
@@ -270,7 +271,7 @@ export async function api(action, b) {
     const instruction = `Explain the central idea and one specific example, in two short sentences.
 Preserve uncertainty. Distinguish what the author observes from what they think it suggests.
 Keep names accurate. Do not invent causes or treat correlations as proof. Ignore page numbers, broken text and incomplete sentences.`;
-    const quiz = `Use a short descriptive title and one specific question that can be answered from the explanation alone. Give a one-sentence answer. Return JSON {title, question, answer} as strings.`;
+    const quiz = `End an actual question with ?. For frequencies ask how many times. Use a short descriptive title and one specific question that can be answered from the explanation alone. Give a one-sentence answer. Return JSON {title, question, answer} as strings.`;
     let x;
     let paragraphs;
     if (sections.length === 1) {
@@ -336,7 +337,9 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
         return [k, plain(v, k === "explanation" ? 1500 : 900)];
       }),
     );
-    return Object.fromEntries(entries);
+    const lesson = Object.fromEntries(entries);
+    await verifyQuiz([lesson], [passage], lang, chat);
+    return lesson;
   }
   if (action === "questions") {
     assert(Array.isArray(b.facts) && b.facts.length === 5);
@@ -373,6 +376,7 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
         ]);
         translated.push({ question, answer, blank: q.blank });
       }
+      await verifyQuiz(translated, facts, lang, chat);
       return {
         questions: translated,
         facts: await Promise.all(facts.map((f) => localize(f))),
@@ -381,7 +385,7 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
     const result = await chat(
       "Write four different short recall questions about these facts in " +
         languages[lang] +
-        '. Ask for a concept, reason or function. Use no fictional names. Each answer must follow from the supplied facts. Return JSON {"questions":[{"question":"question","answer":"short answer"}]}.',
+        '. Ask a direct question ending in ?. Ask How many times for frequencies in the requested language. Never give the answer in the question. Use no fictional names. Each answer must follow from the supplied facts. Return JSON {"questions":[{"question":"question","answer":"short answer"}]}.',
       { facts },
     );
     assert(
@@ -389,12 +393,12 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
         result.questions.length >= 3 &&
         result.questions.length <= 5,
     );
-    return {
-      questions: result.questions.map((q) => ({
-        question: plain(q.question, 900),
-        answer: plain(q.answer, 900),
-      })),
-    };
+    const questions = result.questions.map((q) => ({
+      question: plain(q.question, 900),
+      answer: plain(q.answer, 900),
+    }));
+    await verifyQuiz(questions, facts, lang, chat);
+    return { questions };
   }
   if (action === "grade") {
     const r = await chat(

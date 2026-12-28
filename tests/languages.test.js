@@ -168,7 +168,13 @@ test("Translated review restores question order and rejects wrong-script feedbac
       choices: [
         {
           message: {
-            content: JSON.stringify({ correct: true, feedback: "Good!" }),
+            content: JSON.stringify(
+              JSON.parse(JSON.parse(opts.body).messages[1].content).rows
+                ? {
+                    checks: Array(2).fill({ supported: true, quote: "Plants" }),
+                  }
+                : { correct: true, feedback: "Good!" },
+            ),
           },
         },
       ],
@@ -191,4 +197,38 @@ test("Translated review restores question order and rejects wrong-script feedbac
   );
   translations.Water = "Water";
   await assert.rejects(api("questions", data));
+});
+
+import { verifyQuiz } from "../server/evidence.js";
+test("A frequency question asks for a count in every study language", async () => {
+  const prompts = [
+    "How many times",
+    "ఎన్నిసార్లు",
+    "कितनी बार",
+    "எத்தனை முறை",
+    "ಎಷ್ಟು ಬಾರಿ",
+    "എത്ര തവണ",
+    "किती वेळा",
+    "কতবার",
+    "કેટલી વાર",
+    "ਕਿੰਨੀ ਵਾਰ",
+    "କେତେ ଥର",
+  ];
+  const facts = ["The term appears 135 times."];
+  const review = async () => ({
+    checks: [{ supported: true, quote: "135 times" }],
+  });
+  for (const [i, lang] of "en te hi ta kn ml mr bn gu pa od"
+    .split(" ")
+    .entries()) {
+    const check = (question, answer) =>
+      verifyQuiz([{ question, answer }], facts, lang + "-IN", review);
+    await check(prompts[i] + "?", "135");
+    await assert.rejects(check(prompts[i] + ".", "135"));
+    await assert.rejects(check(prompts[i] + "?", "136"));
+  }
+  const check = (question, answer) =>
+    verifyQuiz([{ question, answer }], facts, "te-IN", review);
+  await check("అశ్వ అనే పదం ఎన్నిసార్లు వచ్చింది?", "౧౩౫ సార్లు");
+  await assert.rejects(check("అశ్వ పదం 135 సార్లు వచ్చింది?", "135 సార్లు"));
 });

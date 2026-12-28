@@ -211,6 +211,15 @@ export function localGrade(item, index, answer) {
       ][item.questions.length === 3 && index === 2 ? 4 : index],
     ].some((term) => clean(answer) === clean(term));
   }
+  if (item.topic === "History" && index === 3) {
+    const count = answer
+      .toLowerCase()
+      .trim()
+      .replace(/[౦-౯]/g, (d) => String(d.charCodeAt(0) - 0xc66));
+    return /^(?:135|నూట ముప్పై ఐదు|one hundred (?:and )?thirty[ -]five)(?:\s*(?:times|సార్లు))?[.!।]?$/u.test(
+      count,
+    );
+  }
   const patterns = banks[item.topic][index].slice(4);
   const clean = answer.toLowerCase().trim();
   return (
@@ -252,10 +261,12 @@ export function due(plan) {
 export function startRound(plan, count, today = date()) {
   const scheduled = !!due(plan) && due(plan) <= today;
   const all = Array.from({ length: count }, (_, i) => i);
+  // Older saved quizzes may have more questions than a newly verified set.
+  const missed = plan.missed.filter((i) => all.includes(i));
   const queue =
-    scheduled && (plan.retry || plan.extra)
-      ? [...plan.missed]
-      : [...plan.missed, ...all.filter((i) => !plan.missed.includes(i))];
+    scheduled && (plan.retry || plan.extra) && missed.length
+      ? missed
+      : [...missed, ...all.filter((i) => !missed.includes(i))];
   return { queue, index: 0, missed: [], scheduled, today, extra: !!plan.extra };
 }
 export function complete(plan, run) {

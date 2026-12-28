@@ -204,3 +204,21 @@ test("Switching Bodyville language retains platelets for both old and new review
       });
   }
 });
+
+test("Telugu occurrence counts accept native digits but reject conflicting numbers", () => {
+  const item = { topic: "History", lang: "te-IN" };
+  const questions = sampleQuestions(item);
+  const index = questions.length - 1;
+  assert.match(questions[index].question, /ఎన్నిసార్లు/);
+  assert.ok(localGrade(item, index, "౧౩౫ సార్లు"));
+  assert.equal(localGrade(item, index, "135 లేదా 136"), false);
+  assert.equal(localGrade(item, index, "135 గుర్రాలు"), false);
+});
+test("A shorter verified quiz does not serve a nonexistent missed question", () => {
+  const round = startRound(
+    { ...studyPlan("2026-12-12"), missed: [4], retry: "2026-12-15" },
+    3,
+    "2026-12-18",
+  );
+  assert.deepEqual(round.queue, [0, 1, 2]);
+});
