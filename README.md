@@ -42,7 +42,7 @@ Under **Try a sample**, choose Stories, 2-min reads or Quick Explain. Start with
 
 - **Daily goal** starts at 5 minutes. After three and seven consecutive reading days, Gurthundi suggests 10 and 15 minutes. A reading day requires one active minute. The timer pauses on hidden tabs, open dialogs or extended inactivity.
 - **Rescue read** offers a rotating two-minute sample when you have a streak and have read less than a minute today.
-- The owl beside the timer reads with you, sleeps when paused and suggests recall at five active minutes. Tap it to collapse or expand.
+- The owl beside the timer reads with you, sleeps when paused. Once a day at your selected goal, choose **Quick recall** or **Keep reading**. Reading time continues past the goal. Tap it to collapse or expand.
 - Resume from **Continue reading** on the home screen. **Library** includes text search, bookmarks, subject filters, a reading garden and seven-day activity. Hover or focus a day to see its duration. Focus word totals count first completions of each section. Average span measures uninterrupted active reading segments.
 - In the garden, each active minute grows a sprout and each correct answer adds a flower, up to five of each per day. The foreground renews daily. Chapter trees stay.
 - **Reading badges** appear in Library after 3 and 7 consecutive days of at least one active minute each. Past streaks count even after a break. Badges come from the saved reading log and reset with Clear Library. Listen plays the quote in the website language using Bulbul and requires live access.
@@ -55,7 +55,7 @@ Under **Try a sample**, choose Stories, 2-min reads or Quick Explain. Start with
 - EPUB chapters stay in this browser in reading order. The bookmark records your last opened chapter. Illustrations and book styling are omitted.
 - Save a word from a story. After a missed answer, revisit the scene for context. The Library chart shows accuracy over up to ten recent results and the next card review date when available. Existing cards without scene references cannot show a hint.
 - Share only material you can distribute. A story link contains all five cards in its URL. Anyone with the link can read them. Long links may be truncated by messaging apps.
-- The microphone waveform responds to your voice during recording. Sentence highlighting during generated narration is approximate. Use the help menu to pause animation. Gurthundi also respects reduced motion on your device.
+- The microphone waveform responds to your voice during recording. Sentence highlighting during generated narration is approximate. Gurthundi also respects reduced motion on your device.
 
 ## Study with friends
 

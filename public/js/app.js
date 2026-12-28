@@ -214,8 +214,7 @@ function frame() {
       live
         ? t("Powered by Sarvam AI")
         : t("Local practice · Connect Sarvam AI"),
-    ) +
-    btn("health", "API health");
+    ) + btn("health", "API health");
 }
 
 const steps = [
@@ -1681,6 +1680,19 @@ const handlers = {
     c.toBlob(scan, "image/jpeg", 0.92);
   },
   library: () => list("library"),
+  goalRecall: () => {
+    const scene = item.scenes && displayedChapter.scenes[item.slide || 0];
+    const passage = scene
+      ? scene.meaning || scene.excerpt
+      : $(".focusText .sentence")?.textContent || $(".prose").textContent;
+    const [gap] = blanks({ scenes: [{ excerpt: passage }] });
+    if (!gap) return list("recall");
+    $(".owlNote")?.replaceChildren();
+    openDialog(`<h2>${t("Quick recall")}</h2><p>${esc(gap.question)}</p>
+      <textarea rows="2" aria-label="${t("Your answer")}"></textarea>
+      <details><summary>${t("Show answer")}</summary><p>${esc(gap.answer)}</p></details>
+      ${btn("close", "Keep reading", "", "primary")}`);
+  },
   recall: () => list("recall"),
   lesson,
   quiz,

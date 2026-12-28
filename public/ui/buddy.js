@@ -1,9 +1,5 @@
 import { t } from "../js/i18n.js";
 
-export function crossedFive(total, delta) {
-  return total >= 300000 && total - delta < 300000;
-}
-
 export const owlArt = `<svg viewBox="0 0 72 68" aria-hidden="true">
     <path fill="#266550" d="M7 5Q20 15 36 9Q52 15 65 5L62 29Q70 62 36 62T10 29Z"/>
     <path fill="#ffedca" d="M36 22C8 -3 0 49 36 48C72 49 64 -3 36 22"/>
@@ -32,11 +28,16 @@ export function mountBuddy(meter) {
     expand(open);
     localStorage.owlSmall = open ? "0" : "1";
   };
-  return (reading, total, delta) => {
+  return (reading, celebrate) => {
     button.classList.toggle("asleep", !reading);
-    if (crossedFive(total, delta)) {
-      bubble.textContent = t("Five minutes! What do you remember?");
-      setTimeout(() => (bubble.textContent = ""), 10000);
-    }
+    if (!celebrate) return;
+    bubble.innerHTML = `<strong>${t("Daily goal reached!")}</strong>
+      <button type="button" data-do="goalRecall">${t("Quick recall")}</button>
+      <button type="button">${t("Keep reading")}</button>`;
+    const dismiss = () => bubble.replaceChildren();
+    bubble.lastElementChild.onclick = dismiss;
+    setTimeout(() => {
+      if (!bubble.matches(":focus-within, :hover")) dismiss();
+    }, 20000);
   };
 }

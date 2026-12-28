@@ -100,11 +100,19 @@ test("Library tooltips show full elapsed time including zero days", () => {
   assert.match(duration(3601000, "en-IN"), /^1 hr/);
 });
 
-import { crossedFive } from "../public/ui/buddy.js";
-test("Buddy celebrates only on the active tick that crosses five minutes", () => {
-  assert.equal(crossedFive(300200, 900), true);
-  assert.equal(crossedFive(300000, 0), false);
-  assert.equal(crossedFive(301200, 1000), false);
+import { addReadingTime } from "../public/js/reading.js";
+test("Daily goal follows the selected duration, persists once and never caps reading", () => {
+  for (const minutes of [5, 10, 15]) {
+    const day = { ms: 299000 };
+    assert.equal(addReadingTime(day, 1000, minutes), minutes === 5);
+    if (minutes > 5)
+      assert.equal(addReadingTime(day, (minutes - 5) * 60000, minutes), true);
+    const restored = structuredClone(day);
+    assert.equal(addReadingTime(restored, 2000, minutes), false);
+    assert.equal(restored.ms, minutes * 60000 + 2000);
+    assert.equal(addReadingTime(restored, 900000, 15), false);
+  }
+  assert.equal(addReadingTime({ ms: 299999 }, 1, 5), true);
 });
 
 import { growth } from "../public/js/reading.js";
@@ -139,11 +147,14 @@ test("Section arrows share a right-hand group with accessible labels", () => {
   assert.match(sectionNav(2, 3), /Finish & recall/);
 });
 
-test("Ambient motion follows the OS even if a legacy pause preference exists",async(t)=>{
- const preference={matches:false};
- globalThis.matchMedia=()=>preference; t.after(()=>{delete globalThis.matchMedia});
- const {isAmbientPaused}=await import("../public/ui/ambient.js");
- assert.equal(isAmbientPaused(),false);
- preference.matches=true;
- assert.equal(isAmbientPaused(),true);
+test("Ambient motion follows the OS even if a legacy pause preference exists", async (t) => {
+  const preference = { matches: false };
+  globalThis.matchMedia = () => preference;
+  t.after(() => {
+    delete globalThis.matchMedia;
+  });
+  const { isAmbientPaused } = await import("../public/ui/ambient.js");
+  assert.equal(isAmbientPaused(), false);
+  preference.matches = true;
+  assert.equal(isAmbientPaused(), true);
 });

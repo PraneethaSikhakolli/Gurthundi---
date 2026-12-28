@@ -10,6 +10,12 @@ export function elapsed(start, end, lastActive, visible) {
   if (!visible || end - start > 5000) return 0;
   return Math.max(0, Math.min(end, lastActive + 60000) - start);
 }
+export function addReadingTime(day, ms, minutes) {
+  day.ms += ms;
+  if (!ms || day.reached || day.ms < minutes * 60000) return false;
+  day.reached = true;
+  return true;
+}
 const stats = () => db.data.log;
 const goal = () =>
   [5, 10, 15].includes(Number(localStorage.readGoal))
@@ -26,7 +32,7 @@ function update(change) {
   };
   const day = (log[date()] ??= { ms: 0, finished: 0, right: 0, total: 0 });
   change(day);
-  if (day.ms >= goal() * 60000) day.reached = true;
+
   db.patch({ log });
   return day;
 }
@@ -70,16 +76,17 @@ export function watchReading(item) {
     const ms = elapsed(last, now, active, visible);
     last = now;
     if (!ms) spanDay = null;
+    let celebrate = false;
     const day = ms
       ? update((d) => {
-          d.ms += ms;
+          celebrate = addReadingTime(d, ms, goal());
           d.spanMs = (d.spanMs || 0) + ms;
           if (spanDay !== date()) d.spans = (d.spans || 0) + 1;
           spanDay = date();
         })
       : stats()[date()];
     const total = day?.ms || 0;
-    buddy(visible && now - active < 60000, total, ms);
+    buddy(visible && now - active < 60000, celebrate);
     meter.textContent =
       clock(total) +
       " / " +
@@ -119,7 +126,7 @@ export function watchReading(item) {
     } catch (e) {
       clearInterval(timer);
       controller.abort();
-      buddy(false, 0, 0);
+      buddy(false);
       meter.textContent = e.message;
       stop = () => {};
     }
@@ -128,7 +135,7 @@ export function watchReading(item) {
     clearInterval(timer);
     controller.abort();
     tick();
-    buddy(false, 0, 0);
+    buddy(false);
     mark();
   };
 }
