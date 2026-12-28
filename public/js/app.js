@@ -4,7 +4,7 @@ import { readings } from "../domain/samples.js";
 import { starters, focusView, makeReading } from "../ui/focus.js";
 import { deckBanner, deckRound } from "../ui/recall.js";
 import { manage } from "../ui/library.js";
-import { request, diagnostics, silence } from "../ui/client.js";
+import { request, diagnostics, silence, play as playQuote } from "../ui/client.js";
 import {
   progress,
   readFile,
@@ -1106,6 +1106,15 @@ function list(page) {
   frame();
   if (page === "library") {
     libraryView(main, items, esc);
+    for (const button of main.querySelectorAll("[data-quote]")) {
+      button.onclick = async () => {
+        try {
+          await playQuote(button.previousElementSibling.textContent, uiLang, api, speed, button);
+        } catch {
+          notify(t("Cannot play audio. Please retry."));
+        }
+      };
+    }
     manage({
       db,
       api,

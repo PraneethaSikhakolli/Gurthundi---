@@ -1,6 +1,6 @@
 import { mountBuddy } from "../ui/buddy.js";
 import { db, newCard, saveCard } from "../storage/library.js";
-import { metrics, evidence } from "../domain/study.js";
+import { metrics, evidence, readingBadges } from "../domain/study.js";
 import { convertButton } from "./input.js";
 import { date, languages, matchesScript } from "./core.js";
 import { t } from "./i18n.js";
@@ -271,6 +271,18 @@ export function duration(ms, locale) {
     .filter(Boolean)
     .join(" ");
 }
+function badges() {
+  const earned = readingBadges(stats());
+  if (!earned.length) return "";
+  return `<section class="medals"><h3>${t("Reading badges")}</h3>${earned.map(days => {
+    const quote = days === 3
+      ? t("One page today makes tomorrow’s book shorter.")
+      : t("Close the book. Tell the idea in your own words.");
+    return `<div><b>${days} ${t("day streak")}</b><span>${quote}</span>
+      <button class="secondary" data-quote>${t("Listen")}</button></div>`;
+  }).join("")}</section>`;
+}
+
 function report(items) {
   const locale = document.documentElement.lang;
   const format = new Intl.DateTimeFormat(locale, {
@@ -294,7 +306,7 @@ function report(items) {
  <div class="measures">${measures.map(([key, num]) => `<small>${t(key)} <b>${num}</b></small>`).join("")}</div></div></section>`;
 }
 export function libraryView(main, items, esc) {
-  main.innerHTML = `<section class="reader"><h2>${t("Your library")}</h2>${report(items)}
+  main.innerHTML = `<section class="reader"><h2>${t("Your library")}</h2>${report(items)}${badges()}
  <div class="shelfFilter"><select id="subjectFilter" aria-label="${t("Subject")}"><option value="">${t("All subjects")}</option>${subjects.map((k) => `<option value="${k}">${t(k)}</option>`).join("")}</select>
  <label><input id="onlyMarks" type="checkbox"> ${t("Bookmarks")}</label></div><div class="personalShelf"></div></section>`;
   for (const bar of main.querySelectorAll(".dayBar"))

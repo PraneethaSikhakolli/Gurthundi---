@@ -134,3 +134,17 @@ export function reviewCard(card, correct, practice = false, today = date()) {
   const next = scheduleCard(card, correct ? 4 : 1, today);
   return practice ? { ...card, failures: next.failures } : next;
 }
+
+// Derive permanent achievements from the existing log, including pre-upgrade days.
+export function readingBadges(log) {
+  const earned = [];
+  let previous, run = 0;
+  for (const day of Object.keys(log).sort()) {
+    if (!(log[day]?.ms >= 60000)) continue;
+    run = previous && shift(previous, 1) === day ? run + 1 : 1;
+    previous = day;
+    if ((run === 3 || run === 7) && !earned.includes(run)) earned.push(run);
+    if (earned.length === 2) break;
+  }
+  return earned;
+}

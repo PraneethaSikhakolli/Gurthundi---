@@ -1,3 +1,4 @@
+import { t } from "../js/i18n.js";
 import { validResponse } from "../domain/contracts.js";
 const recent = [];
 export async function request(action, data, signal) {
@@ -59,7 +60,7 @@ export async function play(text, lang, api, speed, button) {
   controller = abort;
   const label = button.textContent;
   button.dataset.playing = "1";
-  button.textContent = "Cancel";
+  button.textContent = t("Cancel");
   const clear = () => {
     button.textContent = label;
     delete button.dataset.playing;
@@ -74,7 +75,7 @@ export async function play(text, lang, api, speed, button) {
     if (abort.signal.aborted || !button.isConnected) return;
     const clip = (media = new Audio("data:audio/wav;base64," + r.audio));
     clip.playbackRate = speed;
-    button.textContent = "Stop";
+    button.textContent = t("Stop");
     clip.onended = clear;
     clip.onerror = clear;
     await clip.play();

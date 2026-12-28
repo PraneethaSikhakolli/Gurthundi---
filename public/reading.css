@@ -371,3 +371,20 @@ dialog:has(.definition) #saveWord[hidden] {
   }
   .blossom { animation-delay: .65s; }
 }
+
+.medals { margin: 20px 0; }
+.medals > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #deded3;
+}
+.medals b {
+  background: #ffebbd;
+  color: #68401d;
+  border-radius: 18px;
+  padding: 6px 12px;
+}
+.medals span { flex: 1 1 16rem; line-height: 1.6; }

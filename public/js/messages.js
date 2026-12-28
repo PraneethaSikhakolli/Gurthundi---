@@ -1,5 +1,8 @@
 export const messages = {
   "te-IN": {
+    "Reading badges": "చదువు పతకాలు",
+    "One page today makes tomorrow’s book shorter.": "ఇవాళ ఒక పేజీ చదివితే రేపటికి ఒక పేజీ తగ్గుతుంది.",
+    "Close the book. Tell the idea in your own words.": "పుస్తకం మూసి, చదివింది మీ మాటల్లో చెప్పండి.",
     "Reading buddy": "చదువు నేస్తం",
     "Five minutes! What do you remember?": "ఐదు నిమిషాలయ్యాయి! ఏం గుర్తుంది?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "నోట్స్ పేస్ట్ చేయండి లేదా పాఠాన్ని అప్‌లోడ్ చేయండి. మీ భాషలో చదివి, క్విజ్ చేసి, మర్చిపోయినవి మళ్లీ చూడండి.",
@@ -297,6 +300,9 @@ export const messages = {
     "Saved words": "సేవ్ చేసిన పదాలు",
   },
   "hi-IN": {
+    "Reading badges": "पढ़ने के पदक",
+    "One page today makes tomorrow’s book shorter.": "आज एक पन्ना पढ़ने से कल एक पन्ना कम बचेगा।",
+    "Close the book. Tell the idea in your own words.": "किताब बंद करें। जो पढ़ा उसे अपने शब्दों में कहें।",
     "Reading buddy": "पढ़ाई का साथी",
     "Five minutes! What do you remember?": "पाँच मिनट हो गए! क्या याद है?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "नोट्स पेस्ट करें या अध्याय अपलोड करें। अपनी भाषा में पढ़ें, सवाल हल करें और जो भूल गए उसे दोहराएँ।",
@@ -597,6 +603,9 @@ export const messages = {
     "Saved words": "सहेजे गए शब्द",
   },
   "ta-IN": {
+    "Reading badges": "வாசிப்புப் பதக்கங்கள்",
+    "One page today makes tomorrow’s book shorter.": "இன்று ஒரு பக்கம் படித்தால் நாளை ஒரு பக்கம் குறையும்.",
+    "Close the book. Tell the idea in your own words.": "புத்தகத்தை மூடி படித்ததை உங்கள் சொற்களில் சொல்லுங்கள்.",
     "Reading buddy": "வாசிப்புத் தோழன்",
     "Five minutes! What do you remember?": "ஐந்து நிமிடங்கள் ஆகிவிட்டன! என்ன நினைவில் உள்ளது?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "குறிப்புகளை ஒட்டவும் அல்லது பாடத்தைப் பதிவேற்றவும். உங்கள் மொழியில் படித்து, கேள்விகளுக்குப் பதிலளித்து மறந்ததை மீண்டும் படியுங்கள்.",
@@ -906,6 +915,9 @@ export const messages = {
     "Saved words": "சேமித்த சொற்கள்",
   },
   "kn-IN": {
+    "Reading badges": "ಓದಿನ ಪದಕಗಳು",
+    "One page today makes tomorrow’s book shorter.": "ಇಂದು ಒಂದು ಪುಟ ಓದಿದರೆ ನಾಳೆಗೆ ಒಂದು ಪುಟ ಕಡಿಮೆ.",
+    "Close the book. Tell the idea in your own words.": "ಪುಸ್ತಕ ಮುಚ್ಚಿ ಓದಿದ್ದನ್ನು ನಿಮ್ಮ ಮಾತಿನಲ್ಲಿ ಹೇಳಿ.",
     "Reading buddy": "ಓದಿನ ಗೆಳೆಯ",
     "Five minutes! What do you remember?": "ಐದು ನಿಮಿಷ ಆಯಿತು! ಏನು ನೆನಪಿದೆ?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "ಟಿಪ್ಪಣಿಗಳನ್ನು ಅಂಟಿಸಿ ಅಥವಾ ಪಾಠ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ. ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಓದಿ, ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ, ಮರೆತದ್ದನ್ನು ಮತ್ತೆ ಓದಿ.",
@@ -1210,6 +1222,9 @@ export const messages = {
     "Saved words": "ಉಳಿಸಿದ ಪದಗಳು",
   },
   "ml-IN": {
+    "Reading badges": "വായനാ മെഡലുകൾ",
+    "One page today makes tomorrow’s book shorter.": "ഇന്ന് ഒരു പേജ് വായിച്ചാൽ നാളെ ഒരു പേജ് കുറയും.",
+    "Close the book. Tell the idea in your own words.": "പുസ്തകം അടച്ച് വായിച്ചത് സ്വന്തം വാക്കുകളിൽ പറയൂ.",
     "Reading buddy": "വായനാക്കൂട്ടുകാരൻ",
     "Five minutes! What do you remember?": "അഞ്ച് മിനിറ്റായി! എന്തൊക്കെ ഓർമ്മയുണ്ട്?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "കുറിപ്പുകൾ ഒട്ടിക്കുക അല്ലെങ്കിൽ പാഠം അപ്‌ലോഡ് ചെയ്യുക. സ്വന്തം ഭാഷയിൽ വായിച്ച് ചോദ്യങ്ങൾക്ക് ഉത്തരമെഴുതി മറന്നവ വീണ്ടുമെടുക്കൂ.",
@@ -1516,6 +1531,9 @@ export const messages = {
     "Saved words": "സേവ് ചെയ്ത വാക്കുകൾ",
   },
   "mr-IN": {
+    "Reading badges": "वाचन पदके",
+    "One page today makes tomorrow’s book shorter.": "आज एक पान वाचलं की उद्या एक पान कमी उरतं.",
+    "Close the book. Tell the idea in your own words.": "पुस्तक बंद करा. वाचलेलं स्वतःच्या शब्दांत सांगा.",
     "Reading buddy": "वाचनाचा मित्र",
     "Five minutes! What do you remember?": "पाच मिनिटे झाली! काय आठवतंय?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "नोट्स पेस्ट करा किंवा धडा अपलोड करा. आपल्या भाषेत वाचा, प्रश्न सोडवा आणि विसरलेले पुन्हा वाचा.",
@@ -1818,6 +1836,9 @@ export const messages = {
     "Saved words": "सेव्ह केलेले शब्द",
   },
   "bn-IN": {
+    "Reading badges": "পড়ার পদক",
+    "One page today makes tomorrow’s book shorter.": "আজ এক পাতা পড়লে কাল এক পাতা কম বাকি থাকবে।",
+    "Close the book. Tell the idea in your own words.": "বই বন্ধ করে যা পড়েছ নিজের ভাষায় বলো।",
     "Reading buddy": "পড়ার সাথী",
     "Five minutes! What do you remember?": "পাঁচ মিনিট হল! কী মনে আছে?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "নোট পেস্ট করুন বা অধ্যায় আপলোড করুন। নিজের ভাষায় পড়ুন, প্রশ্নের উত্তর দিন আর ভুলে যাওয়া অংশ আবার পড়ুন।",
@@ -2121,6 +2142,9 @@ export const messages = {
     "Saved words": "সংরক্ষিত শব্দ",
   },
   "gu-IN": {
+    "Reading badges": "વાંચનના ચંદ્રકો",
+    "One page today makes tomorrow’s book shorter.": "આજે એક પાનું વાંચો તો કાલે એક પાનું ઓછું બાકી રહેશે.",
+    "Close the book. Tell the idea in your own words.": "પુસ્તક બંધ કરો. જે વાંચ્યું તે તમારા શબ્દોમાં કહો.",
     "Reading buddy": "વાંચનનો સાથી",
     "Five minutes! What do you remember?": "પાંચ મિનિટ થઈ! શું યાદ છે?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "નોંધો પેસ્ટ કરો અથવા પ્રકરણ અપલોડ કરો. તમારી ભાષામાં વાંચો, જવાબ આપો અને ભૂલેલું ફરી વાંચો.",
@@ -2421,6 +2445,9 @@ export const messages = {
     "Saved words": "સેવ કરેલા શબ્દો",
   },
   "pa-IN": {
+    "Reading badges": "ਪੜ੍ਹਨ ਦੇ ਤਗਮੇ",
+    "One page today makes tomorrow’s book shorter.": "ਅੱਜ ਇੱਕ ਸਫ਼ਾ ਪੜ੍ਹੋ ਤਾਂ ਕੱਲ੍ਹ ਇੱਕ ਸਫ਼ਾ ਘੱਟ ਬਚੇਗਾ।",
+    "Close the book. Tell the idea in your own words.": "ਕਿਤਾਬ ਬੰਦ ਕਰੋ। ਜੋ ਪੜ੍ਹਿਆ ਉਹ ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਦੱਸੋ।",
     "Reading buddy": "ਪੜ੍ਹਨ ਦਾ ਸਾਥੀ",
     "Five minutes! What do you remember?": "ਪੰਜ ਮਿੰਟ ਹੋ ਗਏ! ਕੀ ਯਾਦ ਹੈ?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "ਨੋਟਸ ਪੇਸਟ ਕਰੋ ਜਾਂ ਪਾਠ ਅੱਪਲੋਡ ਕਰੋ। ਆਪਣੀ ਭਾਸ਼ਾ ਵਿੱਚ ਪੜ੍ਹੋ, ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦਿਓ ਤੇ ਭੁੱਲਿਆ ਹਿੱਸਾ ਦੁਹਰਾਓ।",
@@ -2719,6 +2746,9 @@ export const messages = {
     "Saved words": "ਸੇਵ ਕੀਤੇ ਸ਼ਬਦ",
   },
   "od-IN": {
+    "Reading badges": "ପଢ଼ା ପଦକ",
+    "One page today makes tomorrow’s book shorter.": "ଆଜି ଗୋଟିଏ ପୃଷ୍ଠା ପଢ଼ିଲେ କାଲି ଗୋଟିଏ କମ୍ ରହିବ।",
+    "Close the book. Tell the idea in your own words.": "ବହି ବନ୍ଦ କରନ୍ତୁ। ପଢ଼ିଥିବା କଥା ନିଜ ଭାଷାରେ କୁହନ୍ତୁ।",
     "Reading buddy": "ପଢ଼ା ସାଥୀ",
     "Five minutes! What do you remember?": "ପାଞ୍ଚ ମିନିଟ୍ ହେଲା! କ’ଣ ମନେ ଅଛି?",
     "Paste notes or upload a chapter. Read in your language, quiz yourself, then revisit what you forgot.": "ନୋଟ୍ ପେଷ୍ଟ କରନ୍ତୁ କିମ୍ବା ପାଠ ଅପଲୋଡ୍ କରନ୍ତୁ। ନିଜ ଭାଷାରେ ପଢ଼ନ୍ତୁ, ଉତ୍ତର ଦିଅନ୍ତୁ ଓ ଭୁଲିଥିବା ଅଂଶ ପୁଣି ପଢ଼ନ୍ତୁ।",

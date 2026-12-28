@@ -114,3 +114,14 @@ test("Garden growth counts whole minutes and successful recalls independently", 
   assert.deepEqual(growth({ ms: 60000, total: 5 }), { sprouts: 1, flowers: 0 });
   assert.deepEqual(growth({ ms: 400000, right: 9 }), { sprouts: 5, flowers: 5 });
 });
+
+import { readingBadges, shift } from "../public/domain/study.js";
+test("Badges survive breaks and reloads without changing historical data", () => {
+  const log = {};
+  for (let n = 0; n < 15; n++) {
+    log[shift("2026-12-28", n)] = { ms: n === 3 ? 59999 : 60000 };
+    assert.deepEqual(readingBadges(log), n < 2 ? [] : n < 10 ? [3] : [3, 7]);
+  }
+  assert.deepEqual(readingBadges(JSON.parse(JSON.stringify(log))), [3, 7]);
+  assert.deepEqual(readingBadges({}), []);
+});
