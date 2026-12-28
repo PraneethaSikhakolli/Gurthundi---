@@ -54,7 +54,7 @@ http
             html: "text/html",
             jpg: "image/jpeg",
             svg: "image/svg+xml",
-          }[f.split(".")[1]],
+          }[f.split(".").at(-1)],
         );
         return res.end(readFileSync("public" + f));
       }
