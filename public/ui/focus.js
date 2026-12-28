@@ -1,3 +1,4 @@
+import { icon } from "../js/icons.js";
 import { t } from "../js/i18n.js";
 import { documentParts } from "../domain/document.js";
 import { readings } from "../domain/samples.js";
@@ -77,6 +78,13 @@ export async function whileSaving(button, save) {
   }
 }
 
+export function sectionNav(n, count) {
+  const arrow = (id, label, symbol) =>
+    `<button type="button" id="${id}" aria-label="${t(label)}">${icon(symbol)}</button>`;
+  return `<div class="sectionNav">${n ? arrow("earlier", "Previous section", "back") : ""}
+ ${n === count - 1 ? '<button class="primary" id="advance">Finish & recall</button>' : arrow("advance", "Next section", "right")}</div>`;
+}
+
 export function focusView(item, env) {
   const {
     reader,
@@ -137,8 +145,7 @@ export function focusView(item, env) {
  <div class="prose focusText">${markup}</div>
  <button hidden id="phrase">Explain selection</button>
  <div class="actions"><button id="idea" class="secondary">Save key idea</button><button id="recap" class="secondary">Listen to recap</button>
- ${n ? '<button id="earlier">← Previous</button>' : ""}
- <button class="primary" id="advance">${n === parts.length - 1 ? "Finish & recall" : "Next section →"}</button></div>
+ ${sectionNav(n, parts.length)}</div>
  <p role="status" id="recapText"></p>`);
   watchReading(item);
   const $ = (s) => document.querySelector(s);

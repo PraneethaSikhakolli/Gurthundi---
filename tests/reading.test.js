@@ -112,7 +112,10 @@ test("Garden growth counts whole minutes and successful recalls independently", 
   assert.deepEqual(growth(), { sprouts: 0, flowers: 0 });
   assert.deepEqual(growth({ ms: 59999, right: 1 }), { sprouts: 0, flowers: 1 });
   assert.deepEqual(growth({ ms: 60000, total: 5 }), { sprouts: 1, flowers: 0 });
-  assert.deepEqual(growth({ ms: 400000, right: 9 }), { sprouts: 5, flowers: 5 });
+  assert.deepEqual(growth({ ms: 400000, right: 9 }), {
+    sprouts: 5,
+    flowers: 5,
+  });
 });
 
 import { readingBadges, shift } from "../public/domain/study.js";
@@ -124,4 +127,14 @@ test("Badges survive breaks and reloads without changing historical data", () =>
   }
   assert.deepEqual(readingBadges(JSON.parse(JSON.stringify(log))), [3, 7]);
   assert.deepEqual(readingBadges({}), []);
+});
+
+import { sectionNav } from "../public/ui/focus.js";
+test("Section arrows share a right-hand group with accessible labels", () => {
+  const html = sectionNav(1, 3);
+  assert.match(html, /class="sectionNav"/);
+  for (const label of ["Previous section", "Next section"])
+    assert.ok(html.includes('aria-label="' + label + '"><svg'));
+  assert.doesNotMatch(sectionNav(0, 3), /earlier/);
+  assert.match(sectionNav(2, 3), /Finish & recall/);
 });

@@ -1,5 +1,7 @@
 export const messages = {
   "te-IN": {
+    "Previous section": "మునుపటి భాగం",
+    "Next section": "తర్వాతి భాగం",
     "Rescue read": "త్వరగా చదవండి",
     "Across chapters": "అధ్యాయాల్లో",
     "Shared with the room": "గదిలో అందరికీ కనిపిస్తుంది",
@@ -345,6 +347,8 @@ export const messages = {
     "Saved words": "సేవ్ చేసిన పదాలు",
   },
   "hi-IN": {
+    "Previous section": "पिछला भाग",
+    "Next section": "अगला भाग",
     "Rescue read": "झटपट पढ़ें",
     "Across chapters": "अध्यायों में",
     "Shared with the room": "कमरे में सबको दिखेगा",
@@ -693,6 +697,8 @@ export const messages = {
     "Saved words": "सहेजे गए शब्द",
   },
   "ta-IN": {
+    "Previous section": "முந்தைய பகுதி",
+    "Next section": "அடுத்த பகுதி",
     "Rescue read": "விரைவு வாசிப்பு",
     "Across chapters": "அத்தியாயங்களில்",
     "Shared with the room": "அறையில் அனைவருக்கும் தெரியும்",
@@ -1050,6 +1056,8 @@ export const messages = {
     "Saved words": "சேமித்த சொற்கள்",
   },
   "kn-IN": {
+    "Previous section": "ಹಿಂದಿನ ಭಾಗ",
+    "Next section": "ಮುಂದಿನ ಭಾಗ",
     "Rescue read": "ತ್ವರಿತ ಓದು",
     "Across chapters": "ಅಧ್ಯಾಯಗಳಲ್ಲಿ",
     "Shared with the room": "ಕೊಠಡಿಯಲ್ಲಿ ಎಲ್ಲರಿಗೂ ಕಾಣುತ್ತದೆ",
@@ -1402,6 +1410,8 @@ export const messages = {
     "Saved words": "ಉಳಿಸಿದ ಪದಗಳು",
   },
   "ml-IN": {
+    "Previous section": "മുൻ ഭാഗം",
+    "Next section": "അടുത്ത ഭാഗം",
     "Rescue read": "വേഗവായന",
     "Across chapters": "അധ്യായങ്ങളിൽ",
     "Shared with the room": "മുറിയിലെ എല്ലാവർക്കും കാണാം",
@@ -1756,6 +1766,8 @@ export const messages = {
     "Saved words": "സേവ് ചെയ്ത വാക്കുകൾ",
   },
   "mr-IN": {
+    "Previous section": "मागील भाग",
+    "Next section": "पुढील भाग",
     "Rescue read": "झटपट वाचा",
     "Across chapters": "प्रकरणांमध्ये",
     "Shared with the room": "खोलीतील सर्वांना दिसेल",
@@ -2106,6 +2118,8 @@ export const messages = {
     "Saved words": "सेव्ह केलेले शब्द",
   },
   "bn-IN": {
+    "Previous section": "আগের অংশ",
+    "Next section": "পরের অংশ",
     "Rescue read": "দ্রুত পড়ুন",
     "Across chapters": "অধ্যায় জুড়ে",
     "Shared with the room": "ঘরের সবাই দেখবে",
@@ -2457,6 +2471,8 @@ export const messages = {
     "Saved words": "সংরক্ষিত শব্দ",
   },
   "gu-IN": {
+    "Previous section": "પાછલો ભાગ",
+    "Next section": "આગળનો ભાગ",
     "Rescue read": "ઝડપી વાંચન",
     "Across chapters": "પ્રકરણોમાં",
     "Shared with the room": "રૂમમાં બધાને દેખાશે",
@@ -2805,6 +2821,8 @@ export const messages = {
     "Saved words": "સેવ કરેલા શબ્દો",
   },
   "pa-IN": {
+    "Previous section": "ਪਿਛਲਾ ਭਾਗ",
+    "Next section": "ਅਗਲਾ ਭਾਗ",
     "Rescue read": "ਛੇਤੀ ਪੜ੍ਹੋ",
     "Across chapters": "ਅਧਿਆਵਾਂ ਵਿੱਚ",
     "Shared with the room": "ਸਾਰੇ ਮੈਂਬਰ ਦੇਖ ਸਕਣਗੇ",
@@ -3151,6 +3169,8 @@ export const messages = {
     "Saved words": "ਸੇਵ ਕੀਤੇ ਸ਼ਬਦ",
   },
   "od-IN": {
+    "Previous section": "ପୂର୍ବ ଭାଗ",
+    "Next section": "ପରବର୍ତ୍ତୀ ଭାଗ",
     "Rescue read": "ଶୀଘ୍ର ପଢ଼ନ୍ତୁ",
     "Across chapters": "ଅଧ୍ୟାୟରେ",
     "Shared with the room": "ସମସ୍ତ ସଦସ୍ୟ ଦେଖିବେ",

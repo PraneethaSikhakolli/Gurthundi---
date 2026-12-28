@@ -402,3 +402,39 @@ body:has(.roomStrip:not([hidden])) .daily .roomOpen {
 .tableScroll td:first-child {
   font-weight: 600;
 }
+
+.sectionNav {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sectionNav button[aria-label] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--green);
+}
+.sectionNav #advance[aria-label] {
+  background: var(--green);
+  color: white;
+}
+.sectionNav button[aria-label]:is(:hover,:focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  max-width: 55vw;
+  padding: 6px 10px;
+  color: white;
+  background: #163e39;
+  border-radius: 8px;
+  font-size: 14px;
+  pointer-events: none;
+}
