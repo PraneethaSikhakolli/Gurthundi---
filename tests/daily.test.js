@@ -202,3 +202,14 @@ test("invalid or missing fields fail closed before saving", () => {
   );
   assert.equal(validResponse("story", { reference: true }), true);
 });
+
+test("Recall anchors preserve the source script, case and sentence boundary", async () => {
+  const { sourcePhrase } = await import("../providers/sarvam/study.js");
+  const text = "Evaporation cools the air. Trees give shade.";
+  assert.equal(sourcePhrase(text, " evaporation "), "Evaporation");
+  assert.equal(sourcePhrase(text, "ఆవిరి"), null);
+  assert.equal(sourcePhrase(text, "air. Trees"), null);
+  assert.equal(sourcePhrase(text, "Tree"), null);
+  assert.equal(sourcePhrase("A (B) value.", "(B)"), "(B)");
+  assert.equal(sourcePhrase("నీరు ఆవిరి అవుతుంది.", "ఆవిరి"), "ఆవిరి");
+});

@@ -1,3 +1,4 @@
+import { sentences } from "../../public/domain/study.js";
 import {
   call,
   chat,
@@ -139,6 +140,23 @@ export async function simplify(b, lang) {
     return { analogy: result(r.analogy, lang) };
   });
 }
+export function sourcePhrase(passage, value) {
+  if (typeof value !== "string") return null;
+  const phrase = value.trim();
+  if (!phrase || phrase.length > 100 || phrase.split(/\s+/).length > 6)
+    return null;
+  const literal = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{M}\\p{N}])${literal}(?![\\p{L}\\p{M}\\p{N}])`,
+    "iu",
+  );
+  for (const sentence of sentences(passage)) {
+    const match = sentence.match(pattern);
+    if (match) return match[0];
+  }
+  return null;
+}
+
 export async function summary(b, lang) {
   const passage = text(b.text, 12000);
   return cached(["summary", passage, lang], async () => {
@@ -149,15 +167,17 @@ export async function summary(b, lang) {
       { passage },
       600,
     );
-    return {
-      summary: result(r.summary, lang, 1200),
-      anchor:
-        typeof r.anchor === "string" &&
-        r.anchor.trim() &&
-        r.anchor.length <= 100 &&
-        passage.includes(r.anchor)
-          ? r.anchor
-          : null,
-    };
+    const recap = result(r.summary, lang, 1200);
+    let anchor = sourcePhrase(passage, r.anchor);
+    if (!anchor) {
+      // A localized recap can also translate the term. Extract it separately.
+      const retry = await chat(
+        "Return JSON {anchor:string}. Copy one important term of 1 to 6 words verbatim from a single sentence of the input. Never translate or paraphrase it.",
+        { passage },
+        300,
+      );
+      anchor = sourcePhrase(passage, retry.anchor);
+    }
+    return { summary: recap, anchor };
   });
 }
