@@ -232,3 +232,45 @@ test("Missing history metadata still draws distinct scenes, with escaped labels"
   assert.match(svg, /చెట్టు/);
   assert.doesNotMatch(svg, />1<\/text>/);
 });
+
+test("Name fragments inside Ashoka cannot stand in for two recurring characters", () => {
+  const story = structuredClone(examples[0]);
+  story.cast = [
+    { name: "Ash", role: "reader" },
+    { name: "Ka", role: "friend" },
+  ];
+  story.scenes.forEach((s, i) => {
+    s.line = i + 1;
+    s.body = "Ashoka ruled.";
+  });
+  const lines = story.scenes.map((s) => s.excerpt);
+  assert.throws(() => checkStory(story, lines), /exact name/);
+  story.cast = [
+    { name: "మీరా", role: "reader" },
+    { name: "రవి", role: "friend" },
+  ];
+  story.scenes.forEach((s) => (s.body = "మీరా, రవి కలిసి చదివారు."));
+  assert.equal(checkStory(story, lines).cast.length, 2);
+  story.scenes.slice(1).forEach((s) => (s.body = "మీరా, రవీంద్ర కలిసి చదివారు."));
+  assert.throws(() => checkStory(story, lines), /exact name/);
+});
+
+test("Planner-provided source titles cannot become fictional observer names", async () => {
+  const sample = examples[0];
+  let attempts = 0;
+  await assert.rejects(
+    generateStory(sample.text, "English", async (_, data) => {
+      if (data.numberedPassage) return { cast: "Aryans and Central" };
+      assert.equal(data.premise.cast, undefined);
+      attempts++;
+      const draft = structuredClone(sample);
+      draft.cast[0].name = "Aryans";
+      draft.scenes.forEach(
+        (scene) => (scene.body = scene.body.replaceAll("Mira", "Aryans")),
+      );
+      return draft;
+    }),
+    /verify all five/,
+  );
+  assert.equal(attempts, 2);
+});

@@ -2,6 +2,11 @@ import { verifyEvidence } from "./evidence.js";
 import { AppError } from "../providers/sarvam/client.js";
 import { examples } from "../public/js/examples.js";
 const valid = (s, max) => typeof s === "string" && s.trim() && s.length <= max;
+const words = (text) =>
+  text
+    .normalize("NFC")
+    .toLowerCase()
+    .match(/[\p{L}\p{M}\u200c\u200d]+/gu) || [];
 const normalize = (t) =>
   t
     .normalize("NFC")
@@ -25,18 +30,20 @@ export function checkStory(story, lines) {
     if (
       !valid(c?.name, 60) ||
       !valid(c.role, 180) ||
-      !normalize(c.name) ||
+      words(c.name).length !== 1 ||
+      [...normalize(c.name)].length < 2 ||
+      !/^\p{L}[\p{L}\p{M}\u200c\u200d]*$/u.test(c.name) ||
       names.has(normalize(c.name))
     )
       throw Error("Each character needs one distinct name and role.");
     names.add(normalize(c.name));
   }
-  for (const scene of scenes) {
+  for (const [i, scene] of scenes.entries()) {
     if (
       !valid(scene?.heading, 130) ||
       !valid(scene.body, 950) ||
       !Number.isInteger(scene.line) ||
-      scene.line !== scenes.indexOf(scene) + 1 ||
+      scene.line !== i + 1 ||
       !lines[scene.line - 1]
     )
       throw Error(
@@ -44,7 +51,11 @@ export function checkStory(story, lines) {
       );
   }
   for (const name of names) {
-    if (scenes.filter((s) => normalize(s.body).includes(name)).length < 2)
+    if (
+      scenes.filter((s) =>
+        words(s.body).some((word) => normalize(word) === name),
+      ).length < 2
+    )
       throw Error(
         "Each character's exact name must appear in the body of at least two scenes.",
       );
@@ -95,7 +106,7 @@ export async function generateStory(text, language, chat, useOutline = false) {
   const plan = sample
     ? {}
     : await chat(
-        `Identify the subject of this passage. For a personal résumé, CV, job application, receipt, invoice, timetable, form or list of contact details return only {"reference":true}. Otherwise treat it as study material. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. Return JSON {"lines":[1,2,3,4,5],"outline":["action","setback","choice","effect","resolution"],"cast":"two recurring nicknames with roles"}.`,
+        `Identify the subject of this passage. For a personal résumé, CV, job application, receipt, invoice, timetable, form or list of contact details return only {"reference":true}. Otherwise treat it as study material. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. Return JSON {"lines":[1,2,3,4,5],"outline":["action","setback","choice","effect","resolution"]}.`,
         { numberedPassage: numbered },
       );
   if (plan.reference === true) return { reference: true };
@@ -135,13 +146,14 @@ export async function generateStory(text, language, chat, useOutline = false) {
       422,
       "Choose five different complete sentences for a story.",
     );
-  const premise = brief ?? { cast: plan.cast, outline: plan.outline };
+  const sourceWords = new Set(words(text).map(normalize));
+  const premise = brief ?? { outline: plan.outline };
   const style =
     language === "Telugu"
       ? "నీ స్నేహితుడికి చిన్న కథ చెబుతున్నట్టు రాయి. రోజూ ఇంట్లో మాట్లాడే తెలుగు వాడు. చిన్న వాక్యాలు. అనవసరంగా ఇంగ్లీషు కలపకు. పేర్లు తెలుగులోనే రాయి. సహజంగా ఉండే చోట సైన్స్ పదాల్ని తెలుగు అక్షరాల్లో రాయి."
       : "Use everyday words, short sentences and active verbs.";
   const instructions = `Write a vivid continuous five-scene story for a teenager in ${language}. ${style}
-${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place, palace, inscription, shield, peace. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
+${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Use natural single first names suited to this language and setting. Never invent names from fragments of technical terms. For history use two named observers, not different titles of the same ruler. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place, palace, inscription, shield, peace. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
   let correction = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -158,6 +170,10 @@ ${direction} Use the premise and exactly the given sequence of facts. Each scene
         });
 
       const draft = checkStory(result, evidence);
+      if (draft.cast.some((c) => sourceWords.has(normalize(c.name))))
+        throw Error(
+          "Each narrator needs a fresh first name, not a term or title copied from the passage.",
+        );
       const localizeCast =
         language !== "English" &&
         draft.cast.some((c) => /[a-z]{3}/i.test(c.name + c.role));
@@ -185,6 +201,16 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
         result.cast = edit.cast;
       result.scenes.forEach((s, i) => (s.body = edit.bodies[i]));
       const final = checkStory(result, evidence);
+      if (
+        localizeCast &&
+        final.cast.some(
+          (c) => /[a-z]{3}/i.test(c.name) || sourceWords.has(normalize(c.name)),
+        )
+      )
+        throw Error(
+          "Each name must use the target script and be independent of the source terms.",
+        );
+
       for (const scene of final.scenes) {
         if (
           /^(action|setback|choice|effect|resolution|scene ?[1-5])$/i.test(
@@ -207,7 +233,7 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
         })),
         language,
         chat,
-        "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, and inconsistent cast identities.",
+        "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles.",
       );
       return final;
     } catch (error) {
