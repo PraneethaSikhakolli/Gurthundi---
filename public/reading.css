@@ -362,3 +362,12 @@ dialog:has(.definition) #saveWord[hidden] {
   80% { transform: translateX(3px); }
 }
 @keyframes owlHop { 50% { transform: translateY(-6px) rotate(5deg); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .newLeaf, .blossom {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: sprout .65s ease-out .25s backwards;
+  }
+  .blossom { animation-delay: .65s; }
+}

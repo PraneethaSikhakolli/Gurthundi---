@@ -106,3 +106,11 @@ test("Buddy celebrates only on the active tick that crosses five minutes", () =>
   assert.equal(crossedFive(300000, 0), false);
   assert.equal(crossedFive(301200, 1000), false);
 });
+
+import { growth } from "../public/js/reading.js";
+test("Garden growth counts whole minutes and successful recalls independently", () => {
+  assert.deepEqual(growth(), { sprouts: 0, flowers: 0 });
+  assert.deepEqual(growth({ ms: 59999, right: 1 }), { sprouts: 0, flowers: 1 });
+  assert.deepEqual(growth({ ms: 60000, total: 5 }), { sprouts: 1, flowers: 0 });
+  assert.deepEqual(growth({ ms: 400000, right: 9 }), { sprouts: 5, flowers: 5 });
+});

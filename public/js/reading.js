@@ -219,6 +219,25 @@ function tree(item, i, leaves) {
  }
  </g>`;
 }
+export function growth(day) {
+  return {
+    sprouts: Math.min(5, Math.floor((day?.ms || 0) / 60000)),
+    flowers: Math.min(5, day?.right || 0),
+  };
+}
+
+// Today's foreground grows independently of the permanent chapter trees.
+function meadow(day) {
+  const { sprouts, flowers } = growth(day);
+  return Array.from({ length: Math.max(sprouts, flowers) }, (_, i) =>
+    `<g transform="translate(${52 + i * 101} 143)">
+      ${i < sprouts ? '<path class="newLeaf" d="M0 0Q-19 0 -20 -15Q-4 -16 0 0Q4 -18 21 -16Q18 0 0 0" fill="#cbed91"/>' : ""}
+      ${i < flowers ? `<g class="blossom">
+        <path d="M0 0V-20" stroke="#205640" stroke-width="3"/>
+        <path d="M0 -16C-19 -12 -14 -32 -5 -26C-6 -39 8 -37 6 -26C19 -31 16 -13 0 -16" fill="#fff1c5"/>
+        <circle cy="-23" r="4" fill="#ec873e"/></g>` : ""}
+    </g>`).join("");
+}
 function garden(items) {
   const group = items.slice(0, 5),
     leaves = Object.values(stats()).some((d) => d.reached);
@@ -227,6 +246,7 @@ function garden(items) {
  <path d="M0 98Q130 139 320 94T510 103V152H0Z" fill="#96c593"/>
  <path d="M0 123Q244 90 510 125V152H0Z" fill="#649e7d"/>
  ${group.length ? group.map((item, i) => `<g transform="translate(${255 + (i - (group.length - 1) / 2) * 99} ${i % 2 ? 8 : 17})">${tree(item, i, leaves)}</g>`).join("") : '<ellipse cx="256" cy="117" rx="16" ry="8" fill="#805e39"/>'}
+ ${meadow(stats()[date()])}
  </svg>`;
 }
 export function week(log, today = new Date()) {

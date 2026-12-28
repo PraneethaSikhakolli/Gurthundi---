@@ -1,3 +1,4 @@
+import { date } from "../js/core.js";
 import { dueCards, blank, reviewCard, sameAnswer } from "../domain/study.js";
 
 export function deckBanner(cards) {
@@ -88,13 +89,20 @@ export function deckRound(
         if (typeof grade.correct !== "boolean")
           throw Error("Couldn't check your answer. Retry.");
         const updated = reviewCard(card, grade.correct, all);
-        const persist = () =>
+        const persist = (changes = {}) =>
           db.patch({
+            ...changes,
             cards: db.data.cards.map((c) =>
               c.id === updated.id ? updated : c,
             ),
           });
-        persist();
+        const today = date();
+        const log = { ...db.data.log };
+        const day = { ms: 0, finished: 0, right: 0, total: 0, ...log[today] };
+        day.total++;
+        if (grade.correct) day.right++;
+        log[today] = day;
+        persist({ log });
         if (grade.correct) score++;
         result.innerHTML = `<aside class="meaning"><strong>${grade.correct ? "Got it" : "Review this"} · ${esc(card.word)}</strong>${esc(card.meaning)}<p>${esc(grade.feedback || "")}</p></aside>
      <div id="analogy"></div><div class="actions"><button class="primary" id="nextWord">${queue.length ? "Next card" : "Finish session"}</button><small>Next review · ${updated.due}</small></div>`;
