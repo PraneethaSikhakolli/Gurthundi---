@@ -131,7 +131,7 @@ export async function verifyQuiz(questions, facts, lang, chat) {
     })),
     languages[lang],
     chat,
-    "Require a real, answerable question, never a statement with a question mark or a revealed answer. A marked blank is allowed only if the answer fills it. Check the exact answer against the passage. For frequencies ask the equivalent of How many times, counting mentions rather than objects. Accept technical identifiers.",
+    "Require a real, answerable question, never a statement with a question mark or a revealed answer. A marked blank is allowed only if the answer fills it. Check the exact answer against the passage. Reject an answer that states a related fact but does not fill the specific gap requested, e.g. an action cannot answer which tool was used. For frequencies ask the equivalent of How many times, counting mentions rather than objects. Accept technical identifiers.",
   );
 }
 

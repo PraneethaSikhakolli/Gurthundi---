@@ -1182,7 +1182,7 @@ async function grade() {
   const result = spellingHint(reply, item.answer)
     ? {
         correct: true,
-        feedback: "You were close! Just a spelling slip. You get the point.",
+        feedback: practiceText("Just a spelling slip. You get the point."),
       }
     : item.ai
       ? await api("grade", {
@@ -1194,8 +1194,8 @@ async function grade() {
       : {
           correct: ok,
           feedback: ok
-            ? t("Your answer matches the key idea.")
-            : t(
+            ? practiceText("Your answer matches the key idea.")
+            : practiceText(
                 "Compare your answer with the passage below. Local practice checks key words only.",
               ),
         };

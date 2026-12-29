@@ -66,7 +66,7 @@ function lessonSections(text) {
 }
 
 const recallRules =
-  "Ask for a concrete fact explicitly stated in one sentence. Prefer what, which, where or who. Ask why only if that sentence explicitly states the reason. Never ask about missing information, word counts, formatting or hypothetical outcomes. No outside knowledge. End questions with ?.";
+  "Ask for a concrete fact explicitly stated in one sentence. Ask what an actor does if the source describes an action. Never ask what they use unless a specific tool is named. Make sure the answer supplies exactly what the question asks for. Ask why only if that sentence explicitly states the reason. Never ask about missing information, word counts, formatting or hypothetical outcomes. No outside knowledge. End questions with ?.";
 
 export async function api(action, b) {
   assert(b && typeof b === "object" && !Array.isArray(b));
