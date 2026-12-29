@@ -821,42 +821,16 @@ html.motion-paused .recallEmpty svg.emptyArt {
 }
 
 /* ── Enhanced 5-Scene Story Controls, Prism Trust Pill & Story Mode Picker ── */
-.storyModeBar {
+#storyModeBar:not([hidden]) {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 10px 0 8px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #f2f7f1;
-  border: 1px solid #d7e5d6;
-}
-.storyModeBar[hidden] {
-  display: none;
-}
-.storyModeBar small {
-  font-size: 12px;
+  gap: 6px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--green);
-  margin-right: 4px;
 }
-.storyModeBar button {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid #c6dacb;
-  background: #fffefa;
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 550;
-  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
-}
-.storyModeBar button[aria-pressed="true"] {
-  background: var(--green);
-  border-color: var(--green);
-  color: white;
-}
-
+#storyStyle { max-width: 100%; font: inherit; }
+.row:has(#storyModeBar) { flex-wrap: wrap; gap: 10px; }
 .steps.storyNav {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

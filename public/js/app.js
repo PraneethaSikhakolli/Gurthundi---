@@ -290,7 +290,14 @@ function home() {
     t("Chapter language") +
     '">' +
     choices(lang) +
-    '</select></label></div><div id="input"></div></section>' +
+    '</select></label>' +
+    `<label id="storyModeBar" hidden>Story style
+      <select id="storyStyle">
+        <option value="mystery">Mystery</option>
+        <option value="journey">Journey</option>
+        <option value="memory">Memory palace</option>
+      </select>
+    </label></div><div id="input"></div></section>` +
     (items.length ? "" : readingBar(items, esc)) +
     `<section class="sampleHub"><h2>${t("Try a sample")}</h2><div class="sampleTabs">${["Stories", "2-min reads", "Quick Explain"].map((key) => `<button type="button">${t(key)}</button>`).join("")}</div>` +
     storyShelf(examples, btn, icon, lang) +
@@ -370,19 +377,6 @@ function home() {
         '<div id="outlineOption" hidden><label><input type="checkbox" id="outline">' +
         t("Use the sample story’s plot") +
         '</label></div>' +
-        '<div id="storyModeBar" class="storyModeBar" hidden role="group" aria-label="Story style">' +
-        "<small>Story style</small>" +
-        [
-          ["mystery", "Mystery"],
-          ["journey", "Journey"],
-          ["memory", "Memory palace"],
-        ]
-          .map(
-            ([id, label]) =>
-              `<button type="button" data-story-mode="${id}" aria-pressed="${storyMode === id}">${label}</button>`,
-          )
-          .join("") +
-        '</div>' +
         '<p id="routeHint" role="status"></p><div class="row controls"><small id="count"></small><div class="choices">' +
         btn("focusRead", "Focus Reader", "book", "primary") +
         btn("reference", "Read document", "book", "primary") +
@@ -449,15 +443,9 @@ function home() {
       $("#input .convert")?.toggleAttribute("hidden", reference || !length);
     };
     area.oninput();
-    $("#storyModeBar").onclick = (e) => {
-      const chip = e.target.closest("[data-story-mode]");
-      if (!chip) return;
-      storyMode = localStorage.storyMode = chip.dataset.storyMode;
-      $("#storyModeBar")
-        .querySelectorAll("button")
-        .forEach((btn) =>
-          btn.setAttribute("aria-pressed", String(btn === chip)),
-        );
+    $("#storyStyle").value = storyMode;
+    $("#storyStyle").onchange = (e) => {
+      storyMode = localStorage.storyMode = e.target.value;
     };
     sectionPicker(area, originalText || draft, (text) => (originalText = text));
     bindDictation($("#input"), lang, api, stop);
@@ -613,6 +601,7 @@ async function generate() {
   }
 
   note.innerHTML = progress(3);
+  $("#storyStyle").disabled = true;
   $("#sections").disabled = true;
   $("#excerpt").disabled = true;
   area.readOnly = true;
@@ -661,17 +650,14 @@ async function generate() {
     if (retryBtn) {
       retryBtn.onclick = () => {
         storyMode = localStorage.storyMode = "memory";
-        $("#storyModeBar")
-          ?.querySelectorAll("button")
-          .forEach((el) =>
-            el.setAttribute("aria-pressed", String(el.dataset.storyMode === "memory")),
-          );
+        $("#storyStyle").value = storyMode;
         generate();
       };
     }
   } finally {
     area.readOnly = false;
 
+    if ($("#storyStyle")) $("#storyStyle").disabled = false;
     if ($("#sections")) $("#sections").disabled = false;
     area.onselect?.();
     const select = $(".language select");
