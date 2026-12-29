@@ -1,3 +1,4 @@
+import { validGoal } from "../domain/contracts.js";
 import { mountBuddy } from "../ui/buddy.js";
 import { db, newCard, saveCard } from "../storage/library.js";
 import { metrics, readingBadges } from "../domain/study.js";
@@ -18,7 +19,7 @@ export function addReadingTime(day, ms, minutes) {
 }
 const stats = () => db.data.log;
 const goal = () =>
-  [5, 10, 15].includes(Number(localStorage.readGoal))
+  validGoal(Number(localStorage.readGoal))
     ? Number(localStorage.readGoal)
     : 5;
 const clock = (ms) =>
@@ -166,7 +167,7 @@ export function readingBar(items, esc) {
   const ms = stats()[date()]?.ms || 0;
   const suggested = metrics(stats()).suggested;
   return `<section class="daily">
- <div class="dailyGoal">${suggested > goal() ? `<small>Ready for ${suggested} min? Adjust your goal.</small>` : ""}<label>${t("Daily goal")} <select id="readGoal" aria-label="${t("Daily goal")}">${[5, 10, 15].map((n) => `<option value="${n}" ${goal() === n ? "selected" : ""}>${n} ${t("min")}</option>`).join("")}</select></label>
+ <div class="dailyGoal">${suggested > goal() ? `<small>Ready for ${suggested} min? Adjust your goal.</small>` : ""}<label>${t("Daily goal")} <input type="number" id="readGoal" min="1" max="180" step="1" required value="${goal()}" aria-label="${t("Daily goal")} (1–180 ${t("min")})"> ${t("min")}</label>
  <div><small>${t("Today")} · ${clock(ms)}</small><progress value="${ms}" max="${goal() * 60000}"></progress></div></div>
  ${last ? `<button class="continue" data-do="continueReading"><span>${t("Continue reading")}<b>${esc(last.title)} ${last.scenes ? " · " + (mark.slide + 1) + "/5" : ""}</b></span>${icon("right")}</button>` : ""}
  <button data-do="library" class="gardenLink">${garden(items)}<span>${t("Reading garden")}</span>${icon("right")}</button><button class="roomOpen secondary">${t("Study with friends")}</button></section>`;
@@ -181,7 +182,11 @@ export function readerTools(item, btn) {
 if (typeof document !== "undefined")
   document.addEventListener("change", (e) => {
     if (e.target.id !== "readGoal") return;
-    localStorage.readGoal = e.target.value;
+    if (!e.target.reportValidity() || !validGoal(e.target.valueAsNumber)) {
+      e.target.value = goal();
+      return;
+    }
+    localStorage.readGoal = String(e.target.valueAsNumber);
     document.querySelector(".daily progress").max = goal() * 60000;
   });
 

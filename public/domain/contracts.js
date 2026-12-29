@@ -1,4 +1,5 @@
 // Shared wire guard. Reject incomplete content before it reaches storage or a view.
+export const validGoal = (n) => Number.isInteger(n) && n >= 1 && n <= 180;
 const text = (value) => typeof value === "string" && !!value.trim();
 function cast(value) {
   return (
@@ -50,7 +51,7 @@ export function validResponse(action, r) {
             typeof m.cheered === "boolean" &&
             Number.isInteger(m.cheers) &&
             m.cheers >= 0 &&
-            [5, 10, 15].includes(m.goal) &&
+            validGoal(m.goal) &&
             Number.isInteger(m.seconds) &&
             m.seconds >= 0 &&
             m.seconds <= m.goal * 60,

@@ -1,3 +1,4 @@
+import { validGoal } from "../public/domain/contracts.js";
 import { randomBytes, createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -60,7 +61,7 @@ export async function room(input) {
   if (!enter && (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)))
     invalid();
   if (
-    ![5, 10, 15].includes(goal) ||
+    !validGoal(goal) ||
     !Number.isInteger(seconds) ||
     seconds < 0 ||
     seconds > goal * 60

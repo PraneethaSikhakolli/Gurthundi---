@@ -398,3 +398,5 @@ dialog:has(.definition) #saveWord[hidden] {
   padding: 6px 12px;
 }
 .medals span { flex: 1 1 16rem; line-height: 1.6; }
+
+#readGoal { width: 5rem; padding: 7px; font-size: 16px; border: 1px solid #8ca798; border-radius: 9px; }

@@ -13,7 +13,7 @@ test("Reject invalid room input before network access", async () => {
   };
   for (const patch of [
     { name: "<script>" },
-    { goal: 50 },
+    { goal: 181 },
     { code: "123" },
     { seconds: 301 },
     { op: "sync" },
@@ -41,4 +41,10 @@ test("Room responses validate progress and rendered identifiers", () => {
   assert.ok(check({}));
   assert.ok(!check({ id: "<script>" }));
   assert.ok(!check({ seconds: 301 }));
+});
+
+test("personal and shared goals accept only whole minutes from 1 to 180", async () => {
+  const { validGoal } = await import("../public/domain/contracts.js");
+  for (const n of [1, 8, 15, 180]) assert.equal(validGoal(n), true);
+  for (const n of [0, 1.1, 181, NaN, "10"]) assert.equal(validGoal(n), false);
 });

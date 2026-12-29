@@ -1,3 +1,4 @@
+import { validGoal } from "../domain/contracts.js";
 import { recordAnswer, cancelRecording } from "./recorder.js";
 import { request } from "./client.js";
 import { owlArt } from "./buddy.js";
@@ -175,7 +176,7 @@ export function setupRooms(notify, voice) {
       )
       .forEach((button) => (button.disabled = true));
     clearTimeout(timer);
-    const goal = [5, 10, 15].includes(+localStorage.readGoal)
+    const goal = validGoal(+localStorage.readGoal)
       ? +localStorage.readGoal
       : 5;
     const seconds = Math.min(
