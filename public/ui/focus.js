@@ -144,7 +144,7 @@ export function focusView(item, env) {
  <div class="focusHead"><small>Tap a word or select a phrase · ${wordCount(part)} words</small><label>Explain in <select id="explainLang">${choices(item.lang)}</select></label></div>
  <div class="prose focusText">${markup}</div>
  <button hidden id="phrase">Explain selection</button>
- <div class="actions"><button id="idea" class="secondary">Save key idea</button><button id="recap" class="secondary">Listen to recap</button>
+ <div class="actions"><button id="idea" class="secondary">Save key idea</button><button id="recap" class="secondary">Listen to recap</button><button id="teachBtn" class="secondary">${t("Teach the Owl")}</button>
  ${sectionNav(n, parts.length)}</div>
  <p role="status" id="recapText"></p>`);
   watchReading(item);
@@ -161,6 +161,17 @@ export function focusView(item, env) {
     save();
     focusView(item, env);
   };
+  const teachBtn = $("#teachBtn");
+  if (teachBtn && env.teach) {
+    teachBtn.onclick = () =>
+      env.teach({
+        source: part,
+        lang: item.lang,
+        title: item.title,
+        readingId: item.id,
+        back: () => focusView(item, env),
+      });
+  }
   if (n) $("#earlier").onclick = () => move(-1);
   $("#advance").onclick = () => {
     try {

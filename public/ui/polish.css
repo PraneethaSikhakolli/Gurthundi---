@@ -951,6 +951,110 @@ html.motion-paused .recallEmpty svg.emptyArt {
   box-shadow: 0 2px 6px rgba(180, 120, 30, 0.14);
 }
 
+/* ── Teach the Owl ── */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.teachOwl {
+  display: grid;
+  gap: 14px;
+}
+.teachHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.teachAvatar svg {
+  width: 58px;
+  height: 54px;
+  flex: none;
+}
+.teachOwl textarea {
+  min-height: 120px;
+  margin: 0;
+}
+.teachStatus {
+  padding: 14px;
+  border-radius: 12px;
+  background: #edf5ec;
+  color: var(--green);
+  font-weight: 550;
+}
+.teachError {
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff2ea;
+  border: 1px solid #ecc6b0;
+  color: #7c3518;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.teachNote {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #eef6ed;
+  border-left: 3px solid var(--green);
+  color: var(--ink);
+  font-weight: 500;
+}
+.teachColumns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+.teachBox {
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid #dce5d8;
+}
+.teachBox.good {
+  background: #f1f8f1;
+}
+.teachBox.miss {
+  background: #fff8ec;
+  border-color: #ecdcb6;
+}
+.teachBox h3 {
+  font-size: 19px;
+  margin-bottom: 10px;
+}
+.teachBox ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+.missCard {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fffefa;
+  border: 1px solid #efe0bd;
+  margin-top: 8px;
+}
+.missCard blockquote {
+  margin: 6px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid #d99b38;
+  font-size: 13.5px;
+  color: #50615a;
+}
+@media (max-width: 680px) {
+  .teachColumns {
+    grid-template-columns: 1fr;
+  }
+  .teachHead {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #ambientCanvas,
   .hero .bookSparks {

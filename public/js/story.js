@@ -51,11 +51,18 @@ function sceneText(s, lang, esc) {
 }
 export function pinControls(item, btn) {
   const saved = item.pinned || [];
+  const idx = item.slide || 0;
+  const savedCards = item.deckSaved || [];
   return (
     btn(
       "pinFact",
-      saved.includes(item.slide || 0) ? "Unpin fact" : "Pin this fact",
+      saved.includes(idx) ? "Unpin fact" : "Pin this fact",
       "book",
+    ) +
+    btn(
+      "saveSceneCard",
+      savedCards.includes(idx) ? "Saved to Recall deck ✓" : "Add to Recall deck",
+      "recall",
     ) +
     (saved.length
       ? btn(
@@ -66,6 +73,17 @@ export function pinControls(item, btn) {
       : "")
   );
 }
+export function prismBadge(item, i) {
+  const q = item.quality?.scenes?.[i];
+  if (!q) return "";
+  const pct = Math.round(q.grounded * 100);
+  const clarity = Math.round(q.readability * 100);
+  const strong = q.grounded >= 0.7 && q.contradiction < 0.4;
+  return `<div class="prismBadge ${strong ? "strong" : "warn"}" title="Sarvam Prism · Grounding ${pct}% · Clarity ${clarity}% · Contradiction ${Math.round(q.contradiction * 100)}%">
+    <span class="prismDot" aria-hidden="true"></span>
+    <span><b>${strong ? "Prism verified" : "Check source"}</b> · ${pct}% grounded${q.repaired ? " · Auto-repaired" : ""}</span>
+  </div>`;
+}
 export function storyPage(item, btn, esc) {
   return `<div class="story" data-scene="${(item.slide || 0) + 1}" lang="${item.lang === "od-IN" ? "or-IN" : item.lang}">${storyContent(item, btn, esc)}</div>`;
 }
@@ -73,17 +91,27 @@ export function storyContent(item, btn, esc) {
   const i = item.slide || 0;
   const { excerpt, meaning } = item.scenes[i];
   const source = meaning || excerpt;
-  return `<div class="tag">${item.sample || !item.id ? t("Sample chapter") : item.useOutline ? t("AI draft") + " · " + t("Sample plot") : t("AI draft")} · ${t("Scene")} ${i + 1}/5</div>
+  const visited = new Set([...(item.visited || []), i]);
+  const arcLabel =
+    item.quality?.arc && item.quality.arc !== "auto"
+      ? " · " +
+        ({
+          mystery: "Mystery",
+          journey: "Journey",
+          memory: "Memory palace",
+        }[item.quality.arc] || item.quality.arc)
+      : "";
+  return `<div class="tag">${item.sample || !item.id ? t("Sample chapter") : item.useOutline ? t("AI draft") + " · " + t("Sample plot") : t("AI draft")}${arcLabel} · ${t("Scene")} ${i + 1}/5</div>
  <h2>${esc(item.title)}</h2>
  ${illustration(item, i)}
- <div class="steps">${item.scenes.map((_, j) => `<span class="${j <= i ? "filled" : ""}"></span>`).join("")}</div>
- <div class="row">${btn("listen", "Listen", "sound")}${btn("replay", "Replay scene", "recall")}</div>
+ <div class="steps storyNav" role="tablist" aria-label="${t("Scene")} 1–5">${item.scenes.map((s, j) => `<button type="button" role="tab" aria-selected="${i === j}" data-do="jumpSlide" data-slide="${j}" class="stepBtn ${j <= i ? "filled" : ""} ${i === j ? "current" : ""} ${visited.has(j) ? "seen" : ""}" title="${j + 1}. ${esc(s.heading)}" aria-label="${t("Scene")} ${j + 1}: ${esc(s.heading)}"><span>${j + 1}</span></button>`).join("")}</div>
+ <div class="row storyAudioRow">${btn("listen", "Listen", "sound")}${btn("playAllScenes", item.autoPlaying ? "Stop full story" : "Play full story", item.autoPlaying ? "stop" : "sound", "secondary")}${btn("replay", "Replay scene", "recall")}</div>
  <div class="spread"><div>
  ${item.scenes.map((s, j) => `<section class="scene" ${i === j ? "" : "hidden"}><span class="num">0${j + 1}</span><div>${sceneText(s, item.lang, esc)}</div></section>`).join("")}
- ${i === 4 ? "<h3>" + t("Try it from memory") + "</h3>" + btn("retell", "Explain in your own words", "mic", "secondary retell") : ""}
+ ${i === 4 ? "<h3>" + t("Try it from memory") + "</h3><div class=\"actions\">" + btn("retell", "Explain in your own words", "mic", "secondary retell") + btn("teachOwl", "Teach the Owl", "recall", "secondary") + "</div>" : ""}
  <div class="row">${i ? btn("prevSlide", "Back", "back", "secondary") : "<span></span>"}${i < 4 ? btn("nextSlide", "Next", "right", "primary") : btn("beginQuiz", "Take quiz", "recall", "primary")}</div>
  </div><aside class="evidence">
- <div class="tag">${t("Source")} · 0${i + 1}</div><blockquote>${esc(source)}</blockquote>
+ <div class="tag">${t("Source")} · 0${i + 1}</div>${prismBadge(item, i)}<blockquote>${esc(source)}</blockquote>
  <div class="pins">${pinControls(item, btn)}</div>
  <div class="tag">${t("Character key")}</div>
  ${item.cast.map((c) => `<p><b>${esc(c.name)}</b><br>${esc(c.role)}</p>`).join("")}

@@ -83,7 +83,74 @@ export function checkStory(story, lines) {
   };
 }
 
-export async function generateStory(text, language, chat, useOutline = false) {
+export const storyModes = Object.freeze({
+  mystery:
+    "Frame the passage as a tight everyday mystery: a concrete puzzle or clue-solving goal where each fact eliminates a wrong guess until the final fact reveals the answer. No invented historical events.",
+  journey:
+    "Frame the passage as a vivid physical journey or adventure: personify the main actors or components travelling step-by-step from start to destination, facing one obstacle per fact and arriving when the last fact resolves.",
+  memory:
+    "Frame the passage as a crisp exam memory palace: link each fact to a distinct, concrete visual room, prop, or everyday anchor so numbers, terms, and cause-effect order stick instantly on test day. Keep it playful and brief.",
+});
+
+async function repairScenes(
+  story,
+  flagged,
+  language,
+  style,
+  chat,
+) {
+  const targets = flagged.map((i) => ({
+    sceneNumber: i + 1,
+    source: story.scenes[i].excerpt,
+    currentHeading: story.scenes[i].heading,
+    currentBody: story.scenes[i].body,
+  }));
+  const reply = await chat(
+    `Surgically repair ONLY the flagged scenes of this five-scene study story in ${language}. ${style}
+Keep every cast member's exact name and role unchanged. Make each repaired scene accurately convey its own source sentence including exact numbers, actors, causes, and uncertainty. Never invent extra facts or numbers. Keep headings concrete and specific (not generic labels like Scene 1 or Setback). Return JSON {"repairs":[{"sceneNumber":number,"heading":"caption","body":"two or three short sentences"}]}.`,
+    {
+      title: story.title,
+      cast: story.cast,
+      repairsNeeded: targets,
+    },
+    1800,
+    false,
+  );
+  if (!Array.isArray(reply?.repairs)) return false;
+  let updated = 0;
+  for (const r of reply.repairs) {
+    const idx = Number(r?.sceneNumber) - 1;
+    if (
+      flagged.includes(idx) &&
+      valid(r.heading, 130) &&
+      valid(r.body, 950) &&
+      !/^(action|setback|choice|effect|resolution|scene ?[1-5])$/i.test(
+        r.heading.trim(),
+      ) &&
+      (r.body.match(/\d+/g) || []).every(
+        (n) => !(story.scenes[idx].excerpt.match(/\d+/g) || []).includes(n),
+      )
+    ) {
+      story.scenes[idx].heading = r.heading.trim();
+      story.scenes[idx].body = r.body.trim();
+      updated++;
+    }
+  }
+  return updated > 0;
+}
+
+export async function generateStory(
+  text,
+  language,
+  chat,
+  useOutline = false,
+  checkContradictions,
+  options = {},
+) {
+  const storyMode = Object.hasOwn(storyModes, options.storyMode)
+    ? options.storyMode
+    : "";
+  const audit = typeof options.audit === "function" ? options.audit : null;
   const lines = text
     .trim()
     .split(/\n+|(?<!etc\.)(?<=[.!?।])\s+/u)
@@ -96,17 +163,19 @@ export async function generateStory(text, language, chat, useOutline = false) {
   const brief = sample && outlines[sample.topic];
   const direction = brief
     ? "Use the supplied plot, one action per scene."
-    : /ancient|historical|historians/i.test(text)
-      ? "Two friends stage a shadow play about the passage with one sheet of paper. The challenge is to turn clues into props without presenting guesses as certainties. The last fact decides what casts the final shadow. No invented historical events."
-      : /network.*packets?/is.test(text)
-        ? "Make the pieces of a funny personal message the characters. Separate them. The final line should reveal the actual complete message in quotes, a punchline."
-        : /carr(y|ies)|transport|deliver/i.test(text)
-          ? "Personify the cargo and its carrier. Use a window seat on the journey as a metaphor. A passenger needs a seat, sees events outside, then leaves the seat empty at the destination. Keep the real roles and causes."
-          : "Choose a concrete goal and an obstacle that only the facts in this text can resolve. Personify the actual components for a process.";
+    : storyMode
+      ? storyModes[storyMode]
+      : /ancient|historical|historians|ashoka|mauryan|emperor/i.test(text)
+        ? "Two friends stage a shadow play about the passage with one sheet of paper. The challenge is to turn clues into props without presenting guesses as certainties. The last fact decides what casts the final shadow. No invented historical events."
+        : /network.*packets?/is.test(text)
+          ? "Make the pieces of a funny personal message the characters. Separate them. The final line should reveal the actual complete message in quotes, a punchline."
+          : /carr(y|ies)|transport|deliver/i.test(text)
+            ? "Personify the cargo and its carrier. Use a window seat on the journey as a metaphor. A passenger needs a seat, sees events outside, then leaves the seat empty at the destination. Keep the real roles and causes."
+            : "Choose a concrete goal and an obstacle that only the facts in this text can resolve. Personify the actual components for a process.";
   const plan = sample
     ? {}
     : await chat(
-        `Identify the subject of this passage. For a personal résumé, CV, job application, receipt, invoice, timetable, form or list of contact details return only {"reference":true}. Otherwise treat it as study material. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. Return JSON {"lines":[1,2,3,4,5],"outline":["action","setback","choice","effect","resolution"]}.`,
+        `Identify the subject of this passage. For a personal résumé, CV, job application, receipt, invoice, timetable, form or list of contact details return only {"reference":true}. Otherwise treat it as study material. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. List only real people explicitly named in the source under people, using their original spellings. Return JSON {"people":[],"lines":[1,2,3,4,5],"outline":["specific opening action","concrete obstacle","decision","consequence","ending"]}.`,
         { numberedPassage: numbered },
       );
   if (plan.reference === true) return { reference: true };
@@ -146,20 +215,30 @@ export async function generateStory(text, language, chat, useOutline = false) {
       422,
       "Choose five different complete sentences for a story.",
     );
+  // A proper name may be a real subject. Do not conflate it with a made-up nickname.
   const sourceWords = new Set(words(text).map(normalize));
+  const namedPeople = new Set(
+    (Array.isArray(plan.people) ? plan.people : [])
+      .filter((name) => valid(name, 60) && text.includes(name))
+      .flatMap(words)
+      .map(normalize),
+  );
+  const copiedTerm = ({ name }) =>
+    sourceWords.has(normalize(name)) && !namedPeople.has(normalize(name));
   const premise = brief ?? { outline: plan.outline };
   const style =
     language === "Telugu"
       ? "నీ స్నేహితుడికి చిన్న కథ చెబుతున్నట్టు రాయి. రోజూ ఇంట్లో మాట్లాడే తెలుగు వాడు. చిన్న వాక్యాలు. అనవసరంగా ఇంగ్లీషు కలపకు. పేర్లు తెలుగులోనే రాయి. సహజంగా ఉండే చోట సైన్స్ పదాల్ని తెలుగు అక్షరాల్లో రాయి."
       : "Use everyday words, short sentences and active verbs.";
   const instructions = `Write a vivid continuous five-scene story for a teenager in ${language}. ${style}
-${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Use natural single first names suited to this language and setting. Never invent names from fragments of technical terms. For history use two named observers, not different titles of the same ruler. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place, palace, inscription, shield, peace. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
-  let correction = "";
+${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Use natural single first names suited to this language and setting. Never invent names from fragments of technical terms. Choose two recurring names that suit this plot and language. In a historical story use two fictional observers such as Mira and Ravi. Keep historical subjects in the facts, separate from the observers. Do not use placeholder headings. Each paragraph must convey its own supplied fact explicitly, including who did what, alongside the fictional action. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place, palace, inscription, shield, peace. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
+  let correction = "",
+    previous;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const result = await chat(
         instructions + correction,
-        { premise, evidence },
+        { premise, evidence, ...(previous ? { previous } : {}) },
         3500,
         false,
       );
@@ -170,7 +249,8 @@ ${direction} Use the premise and exactly the given sequence of facts. Each scene
         });
 
       const draft = checkStory(result, evidence);
-      if (draft.cast.some((c) => sourceWords.has(normalize(c.name))))
+      previous = draft;
+      if (draft.cast.some(copiedTerm))
         throw Error(
           "Each narrator needs a fresh first name, not a term or title copied from the passage.",
         );
@@ -182,7 +262,7 @@ ${direction} Use the premise and exactly the given sequence of facts. Each scene
         : "";
       const edit = await chat(
         `Copyedit this short story in ${language}. ${style}
-Preserve its voice, named characters, sequence and ending. Check each paragraph against its corresponding evidence. Keep the key details and technical codes. Preserve uncertainty. Avoid unrelated accidents or extra science. Do not add facts or repeat the excerpt. Keep each character's exact name in at least two paragraphs. Return JSON {"bodies":["first","second","third","fourth","fifth"]}, five finished paragraphs. ${castRequest}`,
+Preserve its voice, named characters, sequence and ending. Check each paragraph against its corresponding evidence. Keep the key details and technical codes. Repair any missing key fact in its paragraph. Do not invent numbers. Preserve uncertainty. Avoid unrelated accidents or extra science. Do not add facts or repeat the excerpt. Keep each character's exact name in at least two paragraphs. Return JSON {"bodies":["first","second","third","fourth","fifth"]}, five finished paragraphs. ${castRequest}`,
         {
           characters: draft.cast,
           bodies: draft.scenes.map((s) => s.body),
@@ -201,11 +281,10 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
         result.cast = edit.cast;
       result.scenes.forEach((s, i) => (s.body = edit.bodies[i]));
       const final = checkStory(result, evidence);
+      previous = final;
       if (
         localizeCast &&
-        final.cast.some(
-          (c) => /[a-z]{3}/i.test(c.name) || sourceWords.has(normalize(c.name)),
-        )
+        final.cast.some((c) => /[a-z]{3}/i.test(c.name) || copiedTerm(c))
       )
         throw Error(
           "Each name must use the target script and be independent of the source terms.",
@@ -224,18 +303,88 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
             "Each scene needs a specific heading and only numbers from its own excerpt.",
           );
       }
+      const rows = final.scenes.map(({ excerpt, ...scene }) => ({
+        source: excerpt,
+        scene,
+        cast: final.cast,
+        title: final.title,
+      }));
       await verifyEvidence(
-        final.scenes.map(({ excerpt, ...scene }) => ({
-          source: excerpt,
-          scene,
-          cast: final.cast,
-          title: final.title,
-        })),
+        rows,
         language,
         chat,
-        "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles.",
+        "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles. A genuine historical person named in the source is allowed. Check the scene text and captions in the target language, ignoring English visual codes.",
       );
-      return final;
+      let quality = null;
+      const repairedSet = new Set();
+      if (audit) {
+        let report = await audit(rows);
+        if (Array.isArray(report) && report.length === 5) {
+          let flagged = report
+            .map((r, i) =>
+              r && (r.contradiction >= 0.85 || r.grounded <= 0.35) ? i : -1,
+            )
+            .filter((i) => i >= 0);
+          if (flagged.length && flagged.length <= 3) {
+            const didRepair = await repairScenes(
+              final,
+              flagged,
+              language,
+              style,
+              chat,
+            );
+            if (didRepair) {
+              flagged.forEach((i) => repairedSet.add(i));
+              const updatedRows = final.scenes.map(({ excerpt, ...scene }) => ({
+                source: excerpt,
+                scene,
+                cast: final.cast,
+                title: final.title,
+              }));
+              await verifyEvidence(
+                updatedRows,
+                language,
+                chat,
+                "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles. A genuine historical person named in the source is allowed. Check the scene text and captions in the target language, ignoring English visual codes.",
+              );
+              const recheck = await audit(updatedRows);
+              if (Array.isArray(recheck) && recheck.length === 5)
+                report = recheck;
+            }
+          }
+          const bad = report.findIndex((r) => r && r.contradiction >= 0.9);
+          if (bad !== -1)
+            throw new AppError(
+              "UNVERIFIED",
+              422,
+              "Scene " +
+                (bad + 1) +
+                " contradicts its source. Rewrite that scene using the exact actor, event and outcome.",
+            );
+          quality = {
+            arc: storyMode || "auto",
+            verifier: "sarvam-prism",
+            scenes: report.map((r, i) => ({
+              grounded: Math.round(r.grounded * 100) / 100,
+              contradiction: Math.round(r.contradiction * 100) / 100,
+              readability: Math.round(r.readability * 100) / 100,
+              repaired: repairedSet.has(i),
+            })),
+          };
+        }
+      } else if (checkContradictions) {
+        const scores = await checkContradictions(rows);
+        const index = scores.findIndex((score) => score >= 0.9);
+        if (index !== -1)
+          throw new AppError(
+            "UNVERIFIED",
+            422,
+            "Scene " +
+              (index + 1) +
+              " contradicts its source. Rewrite that scene using the exact actor, event and outcome.",
+          );
+      }
+      return quality ? { ...final, quality } : final;
     } catch (error) {
       if (
         error.code !== "UNVERIFIED" &&
@@ -244,14 +393,14 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
       )
         throw error;
       correction =
-        " Retry with valid JSON. " +
+        " Return all five scenes in valid JSON. Keep supported actions and repair the following issue. " +
         (error instanceof SyntaxError ? "" : error.message);
     }
   }
   throw new AppError(
     "UNVERIFIED",
     422,
-    "We couldn’t verify all five scenes against the passage. Choose five clear facts and try again.",
+    "We couldn’t verify all five scenes. Your text is still here. Try a shorter section or use Focus Reader.",
   );
 }
 

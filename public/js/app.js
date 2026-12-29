@@ -1,10 +1,11 @@
+import { cancelNotes, dictationBar, bindDictation } from "../ui/dictate.js";
 import { shareLink, sharedCards } from "../ui/share.js";
 import { importBook, chapterShelf, booksInLibrary } from "../ui/books.js";
 import { readAlong } from "../ui/read-along.js";
 import { cleanDocument } from "../domain/document.js";
 import { setupRooms } from "../ui/rooms.js";
 import { readPdf } from "../ui/pdf.js";
-import { db } from "../storage/library.js";
+import { db, newCard, saveCard } from "../storage/library.js";
 import { metrics, dueCards } from "../domain/study.js";
 import { readings } from "../domain/samples.js";
 import { starters, focusView, makeReading } from "../ui/focus.js";
@@ -63,6 +64,7 @@ import { recordAnswer, cancelRecording } from "../ui/recorder.js";
 import { narrationRate } from "./audio.js";
 import { mountBook } from "./book.js";
 import { mountAmbient, celebrate, isAmbientPaused } from "../ui/ambient.js";
+import { openTeachOwl } from "../ui/teach.js";
 import { samples, art } from "./samples.js";
 import { icon, btn } from "./icons.js";
 import {
@@ -100,6 +102,10 @@ let live = false,
   extraction = "",
   audio,
   narrationRequest,
+  autoStory = false,
+  storyMode = ["mystery", "journey", "memory"].includes(localStorage.storyMode)
+    ? localStorage.storyMode
+    : "mystery",
   timer,
   version = 0,
   source = "",
@@ -129,6 +135,13 @@ function notify(msg) {
 }
 let stopHighlight;
 function stop() {
+  autoStory = false;
+  if (item?.autoPlaying) {
+    delete item.autoPlaying;
+    const allBtn = $('[data-do="playAllScenes"]');
+    if (allBtn)
+      allBtn.innerHTML = icon("sound") + t("Play full story");
+  }
   stopHighlight?.();
   stopHighlight = null;
   silence();
@@ -138,6 +151,7 @@ function stop() {
   audio = null;
   window.speechSynthesis?.cancel();
   cancelRecording();
+  cancelNotes();
   const b = $('[data-do="listen"]');
   if (b) b.innerHTML = icon("sound") + t("Listen");
 }
@@ -351,10 +365,25 @@ function home() {
         '">' +
         esc(draft) +
         "</textarea>" +
+        (live ? dictationBar() : "") +
         convertButton(lang, live) +
         '<div id="outlineOption" hidden><label><input type="checkbox" id="outline">' +
         t("Use the sample story’s plot") +
-        '</label></div><p id="routeHint" role="status"></p><div class="row controls"><small id="count"></small><div class="choices">' +
+        '</label></div>' +
+        '<div id="storyModeBar" class="storyModeBar" hidden role="group" aria-label="Story style">' +
+        "<small>Story style</small>" +
+        [
+          ["mystery", "Mystery"],
+          ["journey", "Journey"],
+          ["memory", "Memory palace"],
+        ]
+          .map(
+            ([id, label]) =>
+              `<button type="button" data-story-mode="${id}" aria-pressed="${storyMode === id}">${label}</button>`,
+          )
+          .join("") +
+        '</div>' +
+        '<p id="routeHint" role="status"></p><div class="row controls"><small id="count"></small><div class="choices">' +
         btn("focusRead", "Focus Reader", "book", "primary") +
         btn("reference", "Read document", "book", "primary") +
         btn("start", "Quick Explain", "", "secondary") +
@@ -416,10 +445,22 @@ function home() {
       create.hidden = !story || length > 6000;
       create.disabled = length > 6000;
       $("#outlineOption").hidden = !known || !story;
+      $("#storyModeBar").hidden = !story || length > 6000;
       $("#input .convert")?.toggleAttribute("hidden", reference || !length);
     };
     area.oninput();
+    $("#storyModeBar").onclick = (e) => {
+      const chip = e.target.closest("[data-story-mode]");
+      if (!chip) return;
+      storyMode = localStorage.storyMode = chip.dataset.storyMode;
+      $("#storyModeBar")
+        .querySelectorAll("button")
+        .forEach((btn) =>
+          btn.setAttribute("aria-pressed", String(btn === chip)),
+        );
+    };
     sectionPicker(area, originalText || draft, (text) => (originalText = text));
+    bindDictation($("#input"), lang, api, stop);
   }
   if ($(".drop")) {
     const hint = $("#sourceLang");
@@ -556,7 +597,12 @@ async function generate() {
   $(".language select").disabled = true;
   try {
     const useOutline = $("#outline").checked;
-    const story = await api("story", { lang: selected, text, useOutline });
+    const story = await api("story", {
+      lang: selected,
+      text,
+      useOutline,
+      storyMode,
+    });
     if (story.reference) {
       handlers.reference();
       return;
@@ -577,12 +623,29 @@ async function generate() {
     extraction = draft = originalText = "";
   } catch (error) {
     note.innerHTML =
-      esc(error.message) +
-      " " +
-      t("We couldn’t create a story this time. Your passage is still here.") +
-      " " +
-      t("Try again or open a sample chapter.") +
+      (error.code === "UNVERIFIED"
+        ? t(
+            "We couldn’t verify all five scenes. Your text is still here. Try a shorter section or use Focus Reader.",
+          )
+        : esc(error.message)) +
+      `<div class="storyRecovery">${
+        error.code === "UNVERIFIED" && storyMode !== "memory"
+          ? `<button type="button" class="secondary" id="retryMemoryMode">Try Memory palace mode</button>`
+          : ""
+      }${btn("focusRead", "Focus Reader", "book", "secondary")}</div>` +
       demoButton(btn);
+    const retryBtn = $("#retryMemoryMode");
+    if (retryBtn) {
+      retryBtn.onclick = () => {
+        storyMode = localStorage.storyMode = "memory";
+        $("#storyModeBar")
+          ?.querySelectorAll("button")
+          .forEach((el) =>
+            el.setAttribute("aria-pressed", String(el.dataset.storyMode === "memory")),
+          );
+        generate();
+      };
+    }
   } finally {
     area.readOnly = false;
 
@@ -680,7 +743,9 @@ function usesLocalBank() {
     (item.topic === "Biology" || ["en-IN", "te-IN"].includes(practiceLang()))
   );
 }
-function answerField() {
+function answerField(notes = false) {
+  if (notes && live)
+    return `<textarea aria-label="${t("Your answer")}" maxlength="6000" placeholder="${practiceText("Type here or speak your answer…")}"></textarea>${convertButton(practiceLang(), live)}${dictationBar()}`;
   return `<textarea aria-label="${t("Your answer")}" maxlength="6000" placeholder="${practiceText("Type here or speak your answer…")}"></textarea>${convertButton(practiceLang(), live)}
  <div class="row voiceBar">${btn("speak", "Speak answer", "mic", "secondary")}<small id="micStatus" role="status">${practiceText("Speak for up to 90 seconds or type. Edit before submitting.")}</small></div>`;
 }
@@ -725,8 +790,9 @@ function reviewPins(queue, facts) {
 function retell() {
   source = practiceText("Tell the main idea in your own words.");
   reader(`<div class="tag">${t("From memory")}</div><h2>${esc(source)}</h2>
- ${btn("listen", "Listen", "sound")}${answerField()}
+ ${btn("listen", "Listen", "sound")}${answerField(true)}
  <div class="actions">${btn("compare", "Compare with chapter", "right", "primary")}${btn("returnStory", "Back to story", "book")}</div>`);
+  bindDictation($(".reader"), practiceLang(), api, stop);
 }
 async function compare() {
   const text = $("textarea").value.trim();
@@ -820,16 +886,34 @@ function roundResult() {
 }
 
 function moveSlide(delta) {
-  item.slide = Math.max(0, Math.min(4, (item.slide || 0) + delta));
+  const next = Math.max(0, Math.min(4, (item.slide || 0) + delta));
+  jumpToSlide(next, delta);
+}
+function jumpToSlide(target, direction = target - (item.slide || 0)) {
+  const resumeAuto = autoStory;
+  item.slide = Math.max(0, Math.min(4, target));
+  item.visited = [...new Set([...(item.visited || []), item.slide])];
   showStory();
+  if (resumeAuto) {
+    autoStory = true;
+    item.autoPlaying = true;
+    const allBtn = $('[data-do="playAllScenes"]');
+    if (allBtn)
+      allBtn.innerHTML =
+        '<span class="eqBars" aria-hidden="true"><i></i><i></i><i></i></span>' +
+        t("Stop full story");
+  }
   if (!isAmbientPaused()) {
     const story = $(".story");
     story?.animate(
       [
-        { opacity: 0, transform: "translateX(" + delta * 26 + "px)" },
+        {
+          opacity: 0.72,
+          transform: "translateX(" + (direction < 0 ? -22 : 22) + "px)",
+        },
         { opacity: 1, transform: "translateX(0)" },
       ],
-      { duration: 365, easing: "cubic-bezier(.2,.75,.28,1)" },
+      { duration: 280, easing: "cubic-bezier(.2,.75,.28,1)" },
     );
   }
 }
@@ -1303,8 +1387,11 @@ function list(page) {
         "</div></div>") +
     "</section>";
 }
-async function listen(b) {
-  if (narrationRequest || audio || window.speechSynthesis?.speaking) {
+async function listen(b, onFinished) {
+  if (
+    !onFinished &&
+    (narrationRequest || audio || window.speechSynthesis?.speaking)
+  ) {
     stop();
     return;
   }
@@ -1341,7 +1428,17 @@ async function listen(b) {
     clip.preservesPitch = true;
     clip.playbackRate = speed;
     clip.onended = () => {
-      if (audio === clip) stop();
+      if (audio !== clip) return;
+      const next = onFinished;
+      if (next) {
+        stopHighlight?.();
+        stopHighlight = null;
+        audio = null;
+        b.innerHTML = icon("sound") + t("Listen");
+        next();
+      } else {
+        stop();
+      }
     };
     clip.onerror = () => {
       if (audio !== clip) return;
@@ -1366,7 +1463,16 @@ async function listen(b) {
     stopHighlight = readAlong(source, speechLang, u);
     u.rate = speed;
     u.onend = () => {
-      if (id === version) stop();
+      if (id !== version) return;
+      const next = onFinished;
+      if (next) {
+        stopHighlight?.();
+        stopHighlight = null;
+        b.innerHTML = icon("sound") + t("Listen");
+        next();
+      } else {
+        stop();
+      }
     };
     u.onerror = (e) => {
       if (id !== version) return;
@@ -1379,6 +1485,34 @@ async function listen(b) {
   b.innerHTML =
     '<span class="eqBars" aria-hidden="true"><i></i><i></i><i></i></span>' +
     t("Stop");
+}
+async function playAllScenesFromCurrent() {
+  const listenBtn = $('[data-do="listen"]');
+  if (!listenBtn || !item?.scenes) return;
+  autoStory = true;
+  item.autoPlaying = true;
+  const allBtn = $('[data-do="playAllScenes"]');
+  if (allBtn)
+    allBtn.innerHTML =
+      '<span class="eqBars" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      t("Stop full story");
+  try {
+    await listen(listenBtn, () => {
+      if (!autoStory || !item?.scenes) return;
+      if ((item.slide || 0) < 4) {
+        jumpToSlide((item.slide || 0) + 1, 1);
+        setTimeout(() => {
+          if (autoStory && item?.scenes) playAllScenesFromCurrent();
+        }, 420);
+      } else {
+        stop();
+        notify("Story complete! Ready for recall?");
+      }
+    });
+  } catch (err) {
+    stop();
+    notify(err.message);
+  }
 }
 function editDocument(text) {
   if (modal.open) modal.close();
@@ -1483,6 +1617,23 @@ function showFocus() {
     speed: () => speed,
     choices,
     live,
+    teach(opts) {
+      openTeachOwl({
+        ...opts,
+        api,
+        db,
+        esc,
+        notify,
+        reader,
+        celebrate: () => celebrate(innerWidth * 0.5, innerHeight * 0.3, 26),
+        recordAnswer: (right, total) => {
+          recordAnswers(item, right, total);
+          save();
+        },
+        recordVoice: (b) =>
+          recordAnswer(b, { stop, language: opts.lang, live, api, notify }),
+      });
+    },
     finish() {
       finishReading(item);
       save();
@@ -1615,6 +1766,33 @@ const handlers = {
     reviewPins(item.pinned.slice(), facts);
   },
   retell,
+  teachOwl: () => {
+    const view = displayedChapter || item;
+    const idx = item.slide || 0;
+    const sceneSource = view.scenes
+      ? (view.scenes[idx].meaning || view.scenes[idx].excerpt)
+      : item.text;
+    openTeachOwl({
+      source: sceneSource,
+      lang: practiceLang(),
+      title: view.title,
+      readingId: item.id,
+      sceneIndex: view.scenes ? idx : undefined,
+      api,
+      db,
+      esc,
+      notify,
+      reader,
+      celebrate: () => celebrate(innerWidth * 0.5, innerHeight * 0.3, 26),
+      recordAnswer: (right, total) => {
+        recordAnswers(item, right, total);
+        save();
+      },
+      recordVoice: (b) =>
+        recordAnswer(b, { stop, language: practiceLang(), live, api, notify }),
+      back: showStory,
+    });
+  },
   compare,
   returnStory: showStory,
   bodyville: () => {
@@ -1640,6 +1818,31 @@ const handlers = {
   },
   prevSlide: () => moveSlide(-1),
   nextSlide: () => moveSlide(1),
+  jumpSlide: (button) => jumpToSlide(Number(button.dataset.slide || 0)),
+  playAllScenes: () => {
+    if (autoStory) stop();
+    else playAllScenesFromCurrent();
+  },
+  saveSceneCard: (button) => {
+    const idx = item.slide || 0;
+    const view = displayedChapter || item;
+    const scene = view.scenes[idx];
+    const meaning = scene.meaning || scene.excerpt;
+    const card = newCard({
+      word: scene.heading.slice(0, 80),
+      sentence: scene.excerpt.slice(0, 900),
+      meaning: meaning.slice(0, 900),
+      source: view.title,
+      lang: practiceLang(),
+      kind: "concept",
+    });
+    db.patch({ cards: saveCard(db.data.cards, card) });
+    item.deckSaved = [...new Set([...(item.deckSaved || []), idx])];
+    save();
+    $(".pins").innerHTML = pinControls(item, btn);
+    celebrate(button.getBoundingClientRect().left + 60, button.getBoundingClientRect().top, 16);
+    notify("Added scene fact to your Recall deck!");
+  },
   replay: () => {
     const svg = $(".panorama");
     svg.setCurrentTime(0);
@@ -1761,6 +1964,11 @@ document.onclick = async (e) => {
     }
     return;
   }
+  if (a === "playAllScenes") {
+    if (autoStory) stop();
+    else await playAllScenesFromCurrent();
+    return;
+  }
   busy = true;
   if (a === "generate") {
     b.disabled = true;
@@ -1868,6 +2076,26 @@ document.onclick = async (e) => {
 setupRooms(notify, () => ({ stop, language: lang, live, api }));
 mountAmbient();
 setLanguage(uiLang);
+document.addEventListener("keydown", (e) => {
+  if (
+    !item?.scenes ||
+    !$(".story") ||
+    modal.open ||
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || "") ||
+    e.target?.isContentEditable
+  )
+    return;
+  if (e.key === "ArrowLeft" && (item.slide || 0) > 0) {
+    e.preventDefault();
+    moveSlide(-1);
+  } else if (e.key === "ArrowRight" && (item.slide || 0) < 4) {
+    e.preventDefault();
+    moveSlide(1);
+  }
+});
 await status();
 const sampleIndex = [
   "history",

@@ -8,6 +8,24 @@ function cast(value) {
     value.every((c) => text(c?.name) && text(c?.role))
   );
 }
+const prob = (v) => Number.isFinite(v) && v >= 0 && v <= 1;
+const qualityValid = (q) =>
+  q === undefined ||
+  Boolean(
+    q &&
+      typeof q === "object" &&
+      text(q.verifier) &&
+      Array.isArray(q.scenes) &&
+      q.scenes.length === 5 &&
+      q.scenes.every(
+        (s) =>
+          s &&
+          prob(s.grounded) &&
+          prob(s.contradiction) &&
+          prob(s.readability) &&
+          typeof s.repaired === "boolean",
+      ),
+  );
 const scene = (s) => text(s?.heading) && text(s?.body);
 export function validResponse(action, r) {
   if (!r || typeof r !== "object" || Array.isArray(r)) return false;
@@ -40,6 +58,12 @@ export function validResponse(action, r) {
       );
     case "status":
       return typeof r.live === "boolean";
+    case "dictate":
+      return (
+        typeof r.text === "string" &&
+        typeof r.transcript === "string" &&
+        typeof r.degraded === "boolean"
+      );
     case "voice":
       return typeof r.text === "string";
     case "transliterate":
@@ -55,6 +79,14 @@ export function validResponse(action, r) {
       return text(r.analogy);
     case "grade":
       return typeof r.correct === "boolean" && typeof r.feedback === "string";
+    case "teach":
+      return (
+        Array.isArray(r.remembered) &&
+        r.remembered.every(text) &&
+        Array.isArray(r.missed) &&
+        r.missed.every((m) => m && text(m.idea) && text(m.sourceSentence)) &&
+        typeof r.encouragement === "string"
+      );
     case "listen":
       return text(r.audio) && ["audio/mpeg", "audio/wav"].includes(r.mime);
     case "slide":
@@ -68,7 +100,8 @@ export function validResponse(action, r) {
           cast(r.cast) &&
           Array.isArray(r.scenes) &&
           r.scenes.length === 5 &&
-          r.scenes.every((s) => scene(s) && text(s.excerpt)))
+          r.scenes.every((s) => scene(s) && text(s.excerpt)) &&
+          qualityValid(r.quality))
       );
     case "questions":
       return (

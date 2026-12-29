@@ -12,12 +12,14 @@ const actions = new Set([
   "story",
   "listen",
   "voice",
+  "dictate",
   "lesson",
   "questions",
   "grade",
   "sense",
   "simplify",
   "summary",
+  "teach",
 ]);
 export async function route(req, local = false) {
   const id = crypto.randomUUID(),
