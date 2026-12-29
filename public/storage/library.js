@@ -1,4 +1,5 @@
 import { languages, date } from "../js/core.js";
+import { validGoal } from "../domain/contracts.js";
 import { evidence } from "../domain/study.js";
 const name = "gurthundi.study";
 const empty = () => ({
@@ -231,6 +232,7 @@ export function exportBackup(data, extra = {}) {
       days: data.days || [],
       log: data.log || {},
       position: data.position || null,
+      ...(validGoal(extra.readGoal) ? { readGoal: extra.readGoal } : {}),
       ...(extra.gardenStyle ? { gardenStyle: extra.gardenStyle } : {}),
     },
     null,
@@ -256,6 +258,20 @@ export function parseBackup(raw) {
     JSON.stringify({ version: 1, cards: data.cards }),
     [],
   );
+  if (cards.length !== data.cards.length) throw Error("Duplicate cards in backup.");
+  const ids = new Set();
+  cards.forEach((card, index) => {
+    const { id, reviews } = data.cards[index];
+    if (typeof id === "string" && /^[a-f0-9-]{36}$/i.test(id) && !ids.has(id))
+      card.id = id;
+    ids.add(card.id);
+    if (!Array.isArray(reviews)) return;
+    card.reviews = reviews.slice(-30).filter((r) =>
+      typeof r?.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.day) &&
+      Number.isSafeInteger(r.total) && Number.isSafeInteger(r.right) &&
+      r.right >= 0 && r.right <= r.total
+    ).map(({ day, right, total }) => ({ day, right, total }));
+  });
   const days = data.days.filter(
     (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d),
   );
@@ -293,6 +309,7 @@ export function parseBackup(raw) {
     days: [...new Set(days)],
     log,
     position: data.position && typeof data.position.id === "string" ? data.position : null,
+    readGoal: validGoal(data.readGoal) ? data.readGoal : null,
     gardenStyle,
   };
 }

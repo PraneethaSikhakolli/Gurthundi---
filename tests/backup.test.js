@@ -11,6 +11,7 @@ test("Full backup round-trips readings, cards, streaks, badges, and garden custo
     lang: "en-IN",
     source: "City Trees",
   });
+  card.reviews = [{ day: "2026-12-27", right: 1, total: 1 }];
   const log = {
     "2026-12-27": { ms: 65000, finished: 1, right: 2, total: 2, reached: true },
     "2026-12-28": { ms: 70000, finished: 0, right: 1, total: 1 },
@@ -24,9 +25,12 @@ test("Full backup round-trips readings, cards, streaks, badges, and garden custo
       log,
       position: { id: "r-1", slide: 0, scroll: 120 },
     },
-    { gardenStyle: { sky: "night", trees: "bamboo" } },
+    { readGoal: 12, gardenStyle: { sky: "night", trees: "bamboo" } },
   );
   const restored = parseBackup(json);
+  assert.deepEqual(restored.cards, [card]);
+  assert.equal(restored.readGoal, 12);
+  assert.deepEqual(restored.log, log);
   assert.equal(restored.reads.length, 1);
   assert.equal(restored.cards[0].word, "Evaporation");
   assert.deepEqual(readingBadges(restored.log), [3]);

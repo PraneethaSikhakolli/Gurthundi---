@@ -32,7 +32,7 @@ export function manage({
   );
   head.querySelector("#backupAll").onclick = () => {
     const link = document.createElement("a");
-    const json = exportBackup(db.data, { gardenStyle: getGardenStyle() });
+    const json = exportBackup(db.data, { gardenStyle: getGardenStyle(), readGoal: Number(localStorage.readGoal) || 5 });
     link.href = URL.createObjectURL(
       new Blob([json], { type: "application/json" }),
     );
@@ -56,6 +56,7 @@ export function manage({
         log: restored.log,
         position: restored.position,
       });
+      if (restored.readGoal) localStorage.readGoal = String(restored.readGoal);
       if (restored.gardenStyle) setGardenStyle(restored.gardenStyle);
       refresh();
       notify(
