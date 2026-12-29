@@ -70,33 +70,31 @@ export async function teach(source, explanation, lang, style, rubric) {
   }
   const facts = rubric?.facts ?? await cached(["teach-facts", source, lang], () => keyFacts(source, lang, style));
 
-  // Compare one idea at a time. Never give the reviewer other facts to borrow.
-  const checks = await Promise.all(facts.map(async ({ idea, sourceSentence }) => {
-    const candidates = answer.filter(text =>
-      !skipped(text) && !/[?？]$/u.test(text) &&
-      !(lang === "en-IN" && denial.test(text) && !denial.test(idea) && !denial.test(sourceSentence))
-    );
-    if (!candidates.length) return null;
-    const review = await chat(
-      `Grade recall of one core idea, not completeness of its explanation. Read every clause in the student's full answer. A sentence can contain several independent ideas.
-Accept a correct statement identifying the relevant process, property or benefit even without the detailed mechanism. For example "The roof provides insulation" recalls insulation even without saying how heat transfer slows. Accept paraphrases in any language.
-Reject bare keywords, questions, denials, contradictions and unrelated statements. Do not infer missing ideas. Return {"answerId":0} if absent or incorrect.
-Otherwise return {"answerId":1} using the actual ID of the single best matching student clause.`,
-      { studentAnswer: numbered(candidates), idea },
-      120,
-    );
-    if (review.answerId === 0) return null;
-    const citation = quotedLine(candidates, review.answerId);
-    if (!citation) throw httpError(502);
-    return citation;
-  }));
-  // A reused citation must never shrink the number of facts being graded.
+  // Match each clause to its strongest idea, so overlapping facts cannot
+  // claim the same evidence in whichever order the model listed them.
+  const candidates = answer.filter(text => !skipped(text) && !/[?？]$/u.test(text));
   const remembered = new Set();
-  const missed = facts.filter((_, i) => {
-    if (!checks[i] || remembered.has(checks[i])) return true;
-    remembered.add(checks[i]);
-    return false;
-  });
+  const credited = new Set();
+  if (candidates.length) {
+    const review = await chat(
+      `Match each student clause to the ONE closest idea it correctly recalls. Use each idea and clause at most once. Compare the main claim, not shared background terms. An effect is different from its prerequisites.
+Accept a correct statement naming a relevant benefit or mechanism without requiring every detail. Accept paraphrases across languages. Reject denials, guesses, questions, instructions, bare keywords and unrelated statements. Use only what the student said. Never infer a missing idea.
+Return {"matches":[{"answerId":1,"ideaId":2}]} with numeric IDs for correct pairs only. If none are correct return {"matches":[]}. `,
+      { studentAnswer: numbered(candidates), ideas: numbered(facts.map(f => f.idea)) },
+      400,
+    );
+    if (!Array.isArray(review.matches)) throw httpError(502);
+    for (const match of review.matches) {
+      const quote = quotedLine(candidates, match?.answerId);
+      const fact = quotedLine(facts, match?.ideaId);
+      if (!quote || !fact) throw httpError(502);
+      if (lang === "en-IN" && denial.test(quote) && !denial.test(fact.idea) && !denial.test(fact.sourceSentence)) continue;
+      if (remembered.has(quote) || credited.has(fact)) continue;
+      remembered.add(quote);
+      credited.add(fact);
+    }
+  }
+  const missed = facts.filter(fact => !credited.has(fact));
   const tip = missed.length
     ? "Try saying the key idea once before moving on."
     : "You recalled the key idea.";

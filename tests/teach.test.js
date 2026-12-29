@@ -8,7 +8,7 @@ import { readings } from "../public/domain/samples.js";
 const explanation = "Trees give us shade. They block sunlight, so the ground stays cooler.";
 const source = readings[0].text;
 
-function mockReview(t, checks) {
+function mockReview(t, checks, extra = []) {
   const old = process.env.SARVAM_API_KEY;
   process.env.SARVAM_API_KEY = "mock-key";
   t.after(() => {
@@ -25,9 +25,9 @@ function mockReview(t, checks) {
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const data = JSON.parse(JSON.parse(options.body).messages[1].content);
     requests.push(data);
-    const index = facts.findIndex(f => f.idea === data.idea);
+
     const result = data.passage ? { facts } : {
-      answerId: checks[index],
+      matches: checks.flatMap((answerId, i) => answerId ? [{ answerId, ideaId: i + 1 }] : []).concat(extra),
       remembered: ["Roots take up water."],
     };
     return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
@@ -40,9 +40,9 @@ test("shade-only answer earns only its own words, even with invented model prais
   const res = await api("teach", { lang: "en-IN", source, explanation });
   assert.equal(validResponse("teach", res), true);
   assert.deepEqual(Object.keys(requests[0]), ["passage"]);
-  assert.equal(requests.length, 4);
+  assert.equal(requests.length, 2);
   for (const check of requests.slice(1)) {
-    assert.deepEqual(Object.keys(check), ["studentAnswer", "idea"]);
+    assert.deepEqual(Object.keys(check), ["studentAnswer", "ideas"]);
     assert.equal(check.studentAnswer.map(x => x.text).join(" "), explanation);
   }
   assert.deepEqual(res.remembered, ["They block sunlight, so the ground stays cooler."]);
@@ -102,11 +102,10 @@ test("a combined question is not two affirmative statements", async (t) => {
 });
 
 test("an explicit denial cannot be cited for positive shade credit", async (t) => {
-  const requests = mockReview(t, [0, 0, 1]);
+  mockReview(t, [1, 0, 2]);
   const reply = "Trees do not give shade. Water evaporating from leaves cools the air.";
   const res = await api("teach", { lang: "en-IN", source, explanation: reply });
   assert.deepEqual(res.remembered, ["Water evaporating from leaves cools the air."]);
-  assert.ok(requests.filter(r => r.idea).every(r => r.studentAnswer.length === 1));
   assert.equal(res.missed.length, 2);
 });
 
@@ -119,12 +118,19 @@ test("a retry keeps its signed facts and rejects altered or cross-passage criter
   const retry = await api("teach", { ...input, explanation: reply, rubric });
   assert.deepEqual(retry.rubric, rubric);
   assert.equal(retry.remembered.length, 2);
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 1);
   await assert.rejects(api("teach", { ...input, source: "Another passage.", rubric }), { status: 400 });
   const changed = structuredClone(rubric);
   changed.facts[0].idea = "Invented fact";
   await assert.rejects(api("teach", { ...input, rubric: changed }), { status: 400 });
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 1);
+});
+
+test("several statements about one fact cannot inflate the score", async (t) => {
+  mockReview(t, [1, 0, 0], [{ answerId: 2, ideaId: 1 }]);
+  const result = await api("teach", { source, explanation, lang: "en-IN" });
+  assert.deepEqual(result.remembered, ["Trees give us shade."]);
+  assert.equal(result.missed.length, 2);
 });
 
 test("saveMissedIdeas saves deduplicated concept cards", () => {
