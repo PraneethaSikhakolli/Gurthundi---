@@ -67,6 +67,7 @@ export function sectionPicker(area, original, remember) {
   let offset = Math.max(0, original.indexOf(area.value)),
     previous = area.value;
   function refresh() {
+    if (!select) return;
     const parts = splitSections(original);
     select.hidden = parts.length < 2 && area.value === original;
     const options = [new Option(t("Full text"), original)];
@@ -91,14 +92,14 @@ export function sectionPicker(area, original, remember) {
     area.dispatchEvent(new Event("input"));
     area.focus();
   }
-  select.onchange = () =>
+  if (select) select.onchange = () =>
     apply(select.value, Number(select.selectedOptions[0].dataset.offset || 0));
   excerpt.onclick = () => {
     const text = area.value
       .slice(area.selectionStart, area.selectionEnd)
       .trim();
     if (text) {
-      select.selectedIndex = -1;
+      if (select) select.selectedIndex = -1;
       apply(text, offset + area.value.indexOf(text, area.selectionStart));
       refresh();
     }
@@ -121,7 +122,7 @@ export function sectionPicker(area, original, remember) {
         original.slice(offset + previous.length);
       remember(original);
     } else if (
-      select.selectedIndex === 0 ||
+      !select || select.selectedIndex === 0 ||
       !area.value ||
       (e.inputType === "insertFromPaste" && area.value === e.data)
     ) {

@@ -95,7 +95,6 @@ let live = false,
   days = db.data.days,
   item,
   tab = "home",
-  ocrHint = "indic",
   mode = "text",
   draft = "",
   originalText = "",
@@ -359,11 +358,11 @@ function home() {
         "PDF / EPUB ≤ 50 MB · " +
         t("Select up to 20 pages") +
         " · JPG/PNG/TXT/MD ≤ 10 MB" +
-        `</small><details class="ocrHint"><summary>${t("Document language")} · ${t("Automatic")}</summary><select aria-label="${t("Document language")}" id="sourceLang"><option value="indic">${t("Automatic")}</option>${choices("")}</select></details><div class="actions">` +
+        `</small><div class="actions">` +
         btn("browse", "Choose file", "file", "primary") +
         btn("snap", "Take photo", "camera", "secondary") +
         "</div></div>"
-      : `<div class="writing"><select id="sections" aria-label="${t("Selected excerpt")}"></select><button id="excerpt" disabled>${t("Use highlighted text")}</button></div><textarea placeholder="` +
+      : `<div class="writing">${extraction ? `<select id="sections" aria-label="${t("Selected excerpt")}"></select>` : ""}<button id="excerpt" disabled>${t("Use highlighted text")}</button></div><textarea placeholder="` +
         t(
           "Paste a passage here, or open a story below to explore its source…",
         ) +
@@ -451,14 +450,6 @@ function home() {
     bindDictation($("#input"), lang, api, stop);
   }
   if ($(".drop")) {
-    const hint = $("#sourceLang");
-    hint.value = ocrHint;
-    hint.onchange = () => {
-      ocrHint = hint.value;
-      $(".ocrHint summary").textContent =
-        t("Document language") + " · " + hint.selectedOptions[0].text;
-    };
-    hint.onchange();
     const drop = $(".drop");
     drop.ondragover = (e) => {
       e.preventDefault();
@@ -602,7 +593,7 @@ async function generate() {
 
   note.innerHTML = progress(3);
   $("#storyStyle").disabled = true;
-  $("#sections").disabled = true;
+  if ($("#sections")) $("#sections").disabled = true;
   $("#excerpt").disabled = true;
   area.readOnly = true;
   $("#siteLang select").disabled = true;
@@ -1544,7 +1535,7 @@ async function scan(file) {
       chapterShelf(modal, book, editDocument, notify).open = true;
       return;
     }
-    const language = $("#sourceLang")?.value || "indic";
+    const language = "indic";
     const text =
       file.type === "application/pdf" || /\.pdf$/i.test(file.name)
         ? await readPdf(file, language, api, modal, live)
