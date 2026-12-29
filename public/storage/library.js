@@ -220,6 +220,82 @@ export function library(store) {
     },
   };
 }
+export function exportBackup(data, extra = {}) {
+  return JSON.stringify(
+    {
+      version: 1,
+      type: "gurthundi-backup",
+      exportedAt: new Date().toISOString(),
+      reads: data.reads || [],
+      cards: data.cards || [],
+      days: data.days || [],
+      log: data.log || {},
+      position: data.position || null,
+      ...(extra.gardenStyle ? { gardenStyle: extra.gardenStyle } : {}),
+    },
+    null,
+    2,
+  );
+}
+export function parseBackup(raw) {
+  const data = JSON.parse(raw);
+  if (
+    data?.version !== 1 ||
+    data?.type !== "gurthundi-backup" ||
+    !Array.isArray(data.reads) ||
+    !Array.isArray(data.cards) ||
+    !Array.isArray(data.days) ||
+    !data.log ||
+    typeof data.log !== "object" ||
+    Array.isArray(data.log)
+  )
+    throw Error("Choose a valid Gurthundi full backup JSON file.");
+  if (data.reads.length > 500 || data.cards.length > 3000)
+    throw Error("Backup exceeds supported limits.");
+  const cards = importCards(
+    JSON.stringify({ version: 1, cards: data.cards }),
+    [],
+  );
+  const days = data.days.filter(
+    (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d),
+  );
+  const log = {};
+  for (const [k, v] of Object.entries(data.log)) {
+    if (
+      /^\d{4}-\d\d-\d\d$/.test(k) &&
+      v &&
+      typeof v === "object" &&
+      !Array.isArray(v)
+    )
+      log[k] = {
+        ms: Number.isFinite(v.ms) ? Math.max(0, v.ms) : 0,
+        finished: Number.isInteger(v.finished) ? Math.max(0, v.finished) : 0,
+        right: Number.isInteger(v.right) ? Math.max(0, v.right) : 0,
+        total: Number.isInteger(v.total) ? Math.max(0, v.total) : 0,
+        ...(v.reached === true ? { reached: true } : {}),
+        ...(Number.isFinite(v.spanMs) ? { spanMs: Math.max(0, v.spanMs) } : {}),
+        ...(Number.isInteger(v.spans) ? { spans: Math.max(0, v.spans) } : {}),
+        ...(Number.isInteger(v.words) ? { words: Math.max(0, v.words) } : {}),
+      };
+  }
+  const reads = data.reads.filter(
+    (r) => r && typeof r === "object" && typeof r.title === "string",
+  );
+  const gardenStyle =
+    data.gardenStyle &&
+    ["morning", "golden", "night"].includes(data.gardenStyle.sky) &&
+    ["meadow", "orchard", "bamboo"].includes(data.gardenStyle.trees)
+      ? { sky: data.gardenStyle.sky, trees: data.gardenStyle.trees }
+      : null;
+  return {
+    reads,
+    cards,
+    days: [...new Set(days)],
+    log,
+    position: data.position && typeof data.position.id === "string" ? data.position : null,
+    gardenStyle,
+  };
+}
 export function openLibrary() {
   try {
     return library(window.localStorage);

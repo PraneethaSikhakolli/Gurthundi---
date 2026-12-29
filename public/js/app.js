@@ -1942,6 +1942,10 @@ const handlers = {
         " " +
         t("Your readings are saved in this browser.") +
         "</p>" +
+        `<details class="privacyNote" open><summary><b>Privacy: what stays on your device vs Sarvam AI</b></summary>
+          <p><b>Stays on this device:</b> Your library, saved cards, streaks, badges, reading logs, and garden style stay only in your browser.</p>
+          <p><b>Sent to Sarvam AI (only when you click a live AI button):</b> The specific passage, page/PDF image, voice clip, or answer needed to generate stories, definitions, audio, or feedback. Server logs never store your text or recordings.</p>
+        </details>` +
         '<div class="actions helpActions">' +
         btn("health", "API health") +
         btn("close", "Got it", "", "primary") +

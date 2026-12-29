@@ -1,5 +1,12 @@
 import { allBooks,clearBooks } from "../storage/books.js";
-import { csv, importCards, removeCard } from "../storage/library.js";
+import {
+  csv,
+  importCards,
+  removeCard,
+  exportBackup,
+  parseBackup,
+} from "../storage/library.js";
+import { getGardenStyle, setGardenStyle } from "../js/reading.js";
 import { languages } from "../js/core.js";
 import { play } from "./client.js";
 
@@ -21,8 +28,49 @@ export function manage({
   head.append(title);
   head.insertAdjacentHTML(
     "beforeend",
-    '<div class="deckTools"><button id="clearShelf">Clear Library</button></div>',
+    '<div class="deckTools"><button id="backupAll">Backup all</button><button id="restoreAll">Restore backup</button><input id="restoreAllInput" type="file" accept=".json,application/json" hidden><button id="clearShelf">Clear Library</button></div>',
   );
+  head.querySelector("#backupAll").onclick = () => {
+    const link = document.createElement("a");
+    const json = exportBackup(db.data, { gardenStyle: getGardenStyle() });
+    link.href = URL.createObjectURL(
+      new Blob([json], { type: "application/json" }),
+    );
+    link.download = "gurthundi-backup.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+    notify("Full backup downloaded (readings, cards, streaks & badges).");
+  };
+  const restoreInput = head.querySelector("#restoreAllInput");
+  head.querySelector("#restoreAll").onclick = () => restoreInput.click();
+  restoreInput.onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      if (file.size > 15000000) throw Error("Choose a backup under 15 MB.");
+      const restored = parseBackup(await file.text());
+      db.patch({
+        reads: restored.reads,
+        cards: restored.cards,
+        days: restored.days,
+        log: restored.log,
+        position: restored.position,
+      });
+      if (restored.gardenStyle) setGardenStyle(restored.gardenStyle);
+      refresh();
+      notify(
+        `Restored ${restored.reads.length} readings and ${restored.cards.length} cards.`,
+      );
+    } catch (err) {
+      notify(
+        err instanceof SyntaxError
+          ? "Invalid backup JSON. Your library is unchanged."
+          : err.message,
+      );
+    } finally {
+      e.target.value = "";
+    }
+  };
   const box = document.createElement("section");
   box.className = "deck";
   root.querySelector(".report").after(box);
