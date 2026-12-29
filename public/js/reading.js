@@ -349,16 +349,27 @@ function garden(items) {
  <path d="M0 100Q125 26 275 85T510 62V152H0Z" fill="${hills[0]}"/>
  <path d="M0 98Q130 139 320 94T510 103V152H0Z" fill="${hills[1]}"/>
  <path d="M0 123Q244 90 510 125V152H0Z" fill="${hills[2]}"/>
+ ${landscape(style.trees)}
  ${group.length ? group.map((item, i) => `<g transform="translate(${255 + (i - (group.length - 1) / 2) * 99} ${i % 2 ? 8 : 17})">${tree(item, i, leaves, style.trees, plantStage(item, cards, today))}</g>`).join("") : '<ellipse cx="256" cy="117" rx="16" ry="8" fill="#805e39"/>'}
  ${meadow(stats()[today])}
  </svg>`;
 }
 function gardenControls() {
-  const s = getGardenStyle();
-  return `<div class="gardenCustom" role="group" aria-label="Customize garden">
-    <span class="customGroup">${[["morning","Morning"],["golden","Golden"],["night","Night"]].map(([id,l])=>`<button type="button" data-gsky="${id}" aria-pressed="${s.sky===id}">${l}</button>`).join("")}</span>
-    <span class="customGroup">${[["meadow","Meadow"],["orchard","Orchard"],["bamboo","Bamboo"]].map(([id,l])=>`<button type="button" data-gtree="${id}" aria-pressed="${s.trees===id}">${l}</button>`).join("")}</span>
-  </div>`;
+  const { trees, sky } = getGardenStyle();
+  return `<select id="gardenStyle" aria-label="${t("Reading garden")}">
+    ${["meadow", "orchard", "bamboo"].map(tree =>
+      ["morning", "golden", "night"].map(time =>
+        `<option value="${tree}:${time}" ${tree === trees && time === sky ? "selected" : ""}>${tree[0].toUpperCase() + tree.slice(1)} · ${time}</option>`
+      ).join("")
+    ).join("")}
+  </select>`;
+}
+function landscape(style) {
+  if (style === "meadow") return "";
+  const edge = style === "bamboo"
+    ? '<path d="M10 133V30M22 128V54M33 127V16" stroke="#497d48" stroke-width="7"/><path fill="#80ab57" d="M10 65Q46 62 54 40Q22 39 10 65M33 88Q59 87 68 64Q48 65 33 88M32 43Q6 38 1 14Q23 21 32 43"/>'
+    : '<path d="M20 126V71" stroke="#805132" stroke-width="9"/><path d="M0 108H65M0 118H65M45 98V127M62 98V127" stroke="#f8e1ba" stroke-width="5"/><circle cx="19" cy="63" r="36" fill="#396f47"/><g fill="#ff9160"><circle cx="9" cy="46" r="6"/><circle cx="37" cy="62" r="6"/><circle cx="15" cy="80" r="6"/></g>';
+  return edge + `<g transform="translate(510 0) scale(-1 1)">${edge}</g>`;
 }
 export function week(log, today = new Date()) {
   return Array.from({ length: 7 }, (_, i) => {
@@ -425,7 +436,7 @@ function report(items) {
     ["Correct answers", sum("right") + "/" + sum("total")],
     ["Reading days", days.filter((d) => d.ms >= 60000).length + "/7"],
   ];
-  return `<section class="report"><div class="garden"><h3>${t("Reading garden")}</h3><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${gardenBadges()}${gardenControls()}${garden(items)}</div>
+  return `<section class="report"><div class="garden"><div class="gardenHead"><h3>${t("Reading garden")}</h3>${gardenControls()}</div><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${gardenBadges()}${garden(items)}</div>
  <div class="week"><h3>${t("Last 7 days")}</h3><div class="bars">${days.map((d) => `<button class="dayBar" type="button" aria-label="${format.format(new Date(d.day + "T12:00:00"))} · ${duration(d.ms, locale)}"><i style="height:${d.ms ? Math.max(3, (d.ms / high) * 48) : 1}px"></i>${d.day.slice(8)}</button>`).join("")}</div>
  <div class="measures">${measures.map(([key, num]) => `<small>${t(key)} <b>${num}</b></small>`).join("")}</div></div></section>`;
 }
@@ -453,16 +464,9 @@ export function libraryView(main, items, esc) {
  <div class="shelfFilter"><input type="search" id="findBook" aria-label="${t("Search library")}" placeholder="${t("Search library")}"><select id="subjectFilter" aria-label="${t("Subject")}"><option value="">${t("All subjects")}</option>${subjects.map((k) => `<option value="${k}">${t(k)}</option>`).join("")}</select>
  <label><input id="onlyMarks" type="checkbox"> ${t("Bookmarks")}</label></div><div class="personalShelf"></div></section>`;
   const gardenBox = main.querySelector(".garden");
-  gardenBox?.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-gsky],[data-gtree]");
-    if (!b) return;
-    const cur = getGardenStyle();
-    setGardenStyle({
-      ...cur,
-      ...(b.dataset.gsky ? { sky: b.dataset.gsky } : {}),
-      ...(b.dataset.gtree ? { trees: b.dataset.gtree } : {}),
-    });
-    gardenBox.querySelector(".gardenCustom").outerHTML = gardenControls();
+  gardenBox.querySelector("#gardenStyle").addEventListener("change", (e) => {
+    const [trees, sky] = e.target.value.split(":");
+    setGardenStyle({ trees, sky });
     gardenBox.querySelector(".gardenScene").outerHTML = garden(items);
   });
   for (const bar of main.querySelectorAll(".dayBar"))

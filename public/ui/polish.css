@@ -1056,31 +1056,14 @@ html.motion-paused .recallEmpty svg.emptyArt {
 }
 
 /* ── Customizable Memory Garden Skies, Stars & Due Lanterns ── */
-.gardenCustom {
+.gardenHead {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-top: 10px;
 }
-.customGroup {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.gardenCustom button {
-  padding: 3px 9px;
-  border-radius: 999px;
-  border: 1px solid #c3d7c5;
-  background: rgba(255, 254, 249, 0.86);
-  color: var(--ink);
-  font-size: 11px;
-  font-weight: 600;
-}
-.gardenCustom button[aria-pressed="true"] {
-  background: var(--green);
-  border-color: var(--green);
-  color: white;
-}
+#gardenStyle { max-width: 100%; margin-left: auto; font-size: 14px; }
 .gardenScene.sky-morning {
   background: linear-gradient(180deg, #e5f2e8 0%, #f1f7ed 100%);
 }
