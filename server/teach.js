@@ -1,5 +1,5 @@
 import { skipped } from "./evidence.js";
-import { chat, httpError } from "../providers/sarvam/client.js";
+import { cached, chat, httpError } from "../providers/sarvam/client.js";
 import { matchesScript } from "../public/js/core.js";
 import { messages } from "../public/js/messages.js";
 import { sentences } from "../public/domain/study.js";
@@ -13,13 +13,17 @@ function quotedLine(lines, id) {
   return Number.isInteger(id) && id > 0 ? lines[id - 1] : undefined;
 }
 
-export async function teach(source, explanation, lang, style) {
+const numbered = (list) => list.map((text, i) => ({ id: i + 1, text }));
+
+// With English evidence, exclude an explicit denial of an affirmative fact
+// before asking the model to choose a citation. Preserve genuinely negative facts.
+const denial = /\b(?:do|does|did|can|will|is|are|was|were|has|have|would|could)(?:\s+not|n['’]t)\b(?!\s+(?:only|just))|\bnever\b/iu;
+
+async function keyFacts(source, lang, style) {
   const passage = lines(source);
-  const answer = lines(explanation);
-  const numbered = (list) => list.map((text, i) => ({ id: i + 1, text }));
   const draft = await chat(
     `Choose up to three distinct key facts from the passage ALONE for a reading check.
-Write each fact as ONE short, atomic main idea, without extra examples, details or lists. Each fact needs one supporting sentence. Resolve pronouns using context. Prefer the main mechanisms and their effects over minor details. Merge repetitions. Skip instructions, questions and scene setting.
+Identify the main subject of the passage. Write each fact as ONE short, atomic main idea. For each mechanism give the minimal correct statement naming what the subject provides or does, without extra detail about how it works. Prioritize separate mechanisms over examples. Each fact needs one supporting sentence. Resolve pronouns using context. Prefer the main mechanisms and their effects over minor details. Merge repetitions. Skip instructions, questions and scene setting.
 ${style} Return {"facts":[{"idea":"one short fact","sourceId":1}]} using the given numeric sentence IDs.`,
     { passage: numbered(passage) },
     1000,
@@ -37,24 +41,47 @@ ${style} Return {"facts":[{"idea":"one short fact","sourceId":1}]} using the giv
   }
   if (!facts.length) throw httpError(502);
 
+  return facts;
+}
+
+export async function teach(source, explanation, lang, style) {
+  // Preserve the original words and avoid splitting questions or short noun lists.
+  const answer = lines(explanation).flatMap(sentence => {
+    if (/[?？]$/u.test(sentence)) return [sentence];
+    const parts = sentence.split(/,?\s+(?:and|but|మరియు|और|व|এবং|અને|ಮತ್ತು|ഒപ്പം|കൂടാതെ|மற்றும்|ਅਤੇ|ଏବଂ)\s+|;\s*/iu);
+    return parts.every(part => part.trim().includes(" ")) ? parts : [sentence];
+  });
+  const facts = await cached(["teach-facts", source, lang], () => keyFacts(source, lang, style));
+
   // Compare one idea at a time. Never give the reviewer other facts to borrow.
-  const checks = await Promise.all(facts.map(async ({ idea }) => {
+  const checks = await Promise.all(facts.map(async ({ idea, sourceSentence }) => {
+    const candidates = answer.filter(text =>
+      !skipped(text) && !/[?？]$/u.test(text) &&
+      !(lang === "en-IN" && denial.test(text) && !denial.test(idea) && !denial.test(sourceSentence))
+    );
+    if (!candidates.length) return null;
     const review = await chat(
-      `Does the student's answer explicitly teach the main idea below?
-Use only the student's words. Accept paraphrases across languages, pronouns resolved within the answer, and a correct mechanism even if a minor example is omitted.
-Return {"answerId":0} if absent, contradicted, a question, an instruction, a mere keyword or only related by topic. Otherwise return {"answerId":1} using the actual ID of the strongest fully correct student sentence. Do not infer unstated mechanisms.`,
-      { studentAnswer: numbered(answer), idea },
+      `Grade recall of one core idea, not completeness of its explanation. Read every clause in the student's full answer. A sentence can contain several independent ideas.
+Accept a correct statement identifying the relevant process, property or benefit even without the detailed mechanism. For example "The roof provides insulation" recalls insulation even without saying how heat transfer slows. Accept paraphrases in any language.
+Reject bare keywords, questions, denials, contradictions and unrelated statements. Do not infer missing ideas. Return {"answerId":0} if absent or incorrect.
+Otherwise return {"answerId":1} using the actual ID of the single best matching student clause.`,
+      { studentAnswer: numbered(candidates), idea },
       120,
     );
     if (review.answerId === 0) return null;
-    const quote = quotedLine(answer, review.answerId);
-    if (!quote) throw httpError(502);
-    return skipped(quote) || /[?？]$/u.test(quote) ? null : quote;
+    const citation = quotedLine(candidates, review.answerId);
+    if (!citation) throw httpError(502);
+    return citation;
   }));
-  const remembered = new Set(checks.filter(Boolean));
-  const missed = facts.filter((_, i) => !checks[i]);
+  // A reused citation must never shrink the number of facts being graded.
+  const remembered = new Set();
+  const missed = facts.filter((_, i) => {
+    if (!checks[i] || remembered.has(checks[i])) return true;
+    remembered.add(checks[i]);
+    return false;
+  });
   const tip = missed.length
     ? "Try saying the key idea once before moving on."
     : "You recalled the key idea.";
-  return { remembered: [...remembered], missed, encouragement: messages[lang]?.[tip] || tip };
+  return { remembered: [...remembered].sort((a, b) => answer.indexOf(a) - answer.indexOf(b)), missed, encouragement: messages[lang]?.[tip] || tip };
 }

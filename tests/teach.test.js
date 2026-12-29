@@ -76,6 +76,38 @@ test("one Telugu answer sentence cannot count twice", async (t) => {
   const reply = "చెట్లు నీడ ఇస్తాయి.";
   const res = await api("teach", { lang: "en-IN", source, explanation: reply });
   assert.deepEqual(res.remembered, [reply]);
+  assert.equal(res.missed.length, 2);
+});
+
+test("one spoken sentence can recall two ideas without credit for the third", async (t) => {
+  const requests = mockReview(t, [1, 0, 2]);
+  const source = readings[0].text + " Compare the two streets.";
+  const reply = "Trees give shade, and water evaporating from their leaves cools the air.";
+  const res = await api("teach", { lang: "en-IN", source, explanation: reply });
+  assert.deepEqual(res.remembered, [
+    "Trees give shade",
+    "water evaporating from their leaves cools the air.",
+  ]);
+  assert.deepEqual(res.missed.map(f => f.idea), ["Roots take up water."]);
+  assert.ok(res.remembered.every(text => reply.includes(text)));
+  await api("teach", { lang: "en-IN", source, explanation: reply });
+  assert.equal(requests.filter(r => r.passage).length, 1);
+});
+
+test("a combined question is not two affirmative statements", async (t) => {
+  mockReview(t, [1, 0, 1]);
+  const reply = "Do trees give shade, and do leaves release water?";
+  const res = await api("teach", { lang: "en-IN", source, explanation: reply });
+  assert.deepEqual(res.remembered, []);
+});
+
+test("an explicit denial cannot be cited for positive shade credit", async (t) => {
+  const requests = mockReview(t, [0, 0, 1]);
+  const reply = "Trees do not give shade. Water evaporating from leaves cools the air.";
+  const res = await api("teach", { lang: "en-IN", source, explanation: reply });
+  assert.deepEqual(res.remembered, ["Water evaporating from leaves cools the air."]);
+  assert.ok(requests.filter(r => r.idea).every(r => r.studentAnswer.length === 1));
+  assert.equal(res.missed.length, 2);
 });
 
 test("saveMissedIdeas saves deduplicated concept cards", () => {
