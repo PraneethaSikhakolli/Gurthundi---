@@ -195,24 +195,92 @@ const subjects = [
   "Psychology",
   "Other",
 ];
-function tree(item, i, leaves) {
-  const grown =
-    item.finished ||
-    item.recalled ||
-    item.plan?.done ||
-    leaves ||
-    item.history?.some((h) => h.correct);
-  const bloom =
-    item.recalled || item.plan?.done || item.history?.some((h) => h.correct);
-  const fruit =
-    item.plan?.done === 4 || (item.days?.length === 0 && !item.scenes);
-  const colors = ["#40886c", "#74a776", "#367969", "#a3b65d"];
+const GARDEN_SKIES = ["morning", "golden", "night"];
+const GARDEN_TREES = ["meadow", "orchard", "bamboo"];
+
+export function getGardenStyle() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("gardenStyle") || "{}");
+    return {
+      sky: GARDEN_SKIES.includes(raw.sky) ? raw.sky : "morning",
+      trees: GARDEN_TREES.includes(raw.trees) ? raw.trees : "meadow",
+    };
+  } catch {
+    return { sky: "morning", trees: "meadow" };
+  }
+}
+
+export function setGardenStyle(next) {
+  const safe = {
+    sky: GARDEN_SKIES.includes(next?.sky) ? next.sky : "morning",
+    trees: GARDEN_TREES.includes(next?.trees) ? next.trees : "meadow",
+  };
+  try {
+    localStorage.setItem("gardenStyle", JSON.stringify(safe));
+  } catch {}
+  return safe;
+}
+
+// Compute each reading's plant stage strictly from real progress & reviews (never erases progress).
+export function plantStage(item, cards = [], today = date()) {
+  const linked = cards.filter((c) => c.readingId === item.id);
+  const due =
+    Boolean(item.days?.[0] && item.days[0] <= today) ||
+    linked.some((c) => c.due && c.due <= today);
+  const rounds = [
+    ...(item.reviews || []),
+    ...linked.flatMap((c) => c.reviews || []),
+  ];
+  const right = rounds.reduce((n, r) => n + (r.right || 0), 0);
+  const total = rounds.reduce((n, r) => n + (r.total || 0), 0);
+  const accuracy = total ? Math.round((100 * right) / total) : null;
+  const passedAny =
+    Boolean(item.recalled || item.plan?.done) ||
+    right > 0 ||
+    Boolean(item.history?.some((h) => h.correct));
+  const mastered =
+    item.plan?.done === 4 ||
+    (item.days?.length === 0 && !item.scenes && item.recalled) ||
+    (total >= 2 && accuracy >= 80);
+  const stage = mastered
+    ? "fruiting"
+    : passedAny
+      ? "blooming"
+      : item.finished
+        ? "sapling"
+        : "seedling";
+  return { stage, due, accuracy, right, total };
+}
+
+function tree(item, i, leaves, style = "meadow", info) {
+  const state = info || plantStage(item, [], date());
+  const grown = state.stage !== "seedling" || leaves;
+  const bloom = state.stage === "blooming" || state.stage === "fruiting";
+  const fruit = state.stage === "fruiting";
+  const label = `${String(item.readTitle || item.title || "Reading").replaceAll("<", "&lt;").replaceAll("&", "&amp;")} · ${state.stage}${state.accuracy != null ? ` (${state.accuracy}%)` : ""}${state.due ? " · Review due" : ""}`;
+  const lantern = state.due
+    ? `<g class="dueLantern" transform="translate(22 72)"><line x1="0" y1="-10" x2="0" y2="0" stroke="#795033" stroke-width="1.5"/><circle r="6" fill="#ffcf6b" stroke="#b96d22" stroke-width="1.2"/><circle r="10" fill="#ffcf6b" opacity=".28"/></g>`
+    : "";
+  if (style === "bamboo") {
+    const h = fruit ? 24 : bloom ? 38 : grown ? 50 : 76;
+    return `<g class="sapling" style="animation-delay:${i * 80}ms"><title>${label}</title>
+      <path d="M-4 104V${h}M4 104V${h + 14}" stroke="#3e7b56" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-7 86H7M-7 66H7M-7 48H7" stroke="#28583c" stroke-width="1.6"/>
+      ${grown ? `<path d="M-4 ${h + 6}Q-24 ${h - 4} -28 ${h - 14}Q-10 ${h - 12} -4 ${h + 6}M4 ${h + 16}Q24 ${h + 6} 28 ${h - 4}Q10 ${h - 2} 4 ${h + 16}" fill="#6fa86f"/>` : ""}
+      ${bloom ? `<circle cx="-18" cy="${h - 10}" r="${fruit ? 5 : 4}" fill="${fruit ? "#f89038" : "#fff5d6"}"/>` : ""}
+      ${lantern}
+    </g>`;
+  }
+  const palette =
+    style === "orchard"
+      ? ["#3f8d5b", "#64a46a", "#4b8c52", "#8cb65d"]
+      : ["#40886c", "#74a776", "#367969", "#a3b65d"];
   const crown = Array.from({ length: leaves ? 8 : 5 }, (_, j) => {
     const x = 26 * Math.sin(j * 2.4),
       y = 42 + 18 * Math.cos(j * 2.4);
-    return `<circle cx="${x}" cy="${y}" r="${j < 5 ? 22 : 15}" fill="${colors[(i + j) % 4]}"/>`;
+    return `<circle cx="${x}" cy="${y}" r="${j < 5 ? 22 : 15}" fill="${palette[(i + j) % 4]}"/>`;
   }).join("");
-  return `<g class="sapling" style="animation-delay:${i * 80}ms">
+  return `<g class="sapling" style="animation-delay:${i * 80}ms"><title>${label}</title>
  ${grown ? crown : ""}<path d="M0 104V${grown ? 37 : 77}" stroke="#795033" stroke-width="6" stroke-linecap="round"/>
  ${grown ? '<path d="M0 79L-21 55M0 68L21 47" fill="none" stroke="#795033" stroke-width="4"/>' : '<path d="M0 85Q-28 84 -26 62Q-1 63 0 85Q0 60 30 57Q28 84 0 85" fill="#428763"/>'}
  ${
@@ -224,11 +292,12 @@ function tree(item, i, leaves) {
        ]
          .map(
            ([x, y]) =>
-             `<g transform="translate(${x} ${y})">${fruit ? '<circle r="9" fill="#f89038"/><path d="M0 -8Q0 -19 10 -15Q10 -9 0 -8" fill="#184a35"/>' : '<path d="M0 -4C-9 -16 -15 4 -5 3Q0 15 5 3C17 3 8 -15 0 -4" fill="#fff5d6"/><circle r="3" fill="#ef9646"/>'}</g>`,
+             `<g transform="translate(${x} ${y})">${fruit ? `<circle r="9" fill="${style === "orchard" ? "#e95f46" : "#f89038"}"/><path d="M0 -8Q0 -19 10 -15Q10 -9 0 -8" fill="#184a35"/>` : '<path d="M0 -4C-9 -16 -15 4 -5 3Q0 15 5 3C17 3 8 -15 0 -4" fill="#fff5d6"/><circle r="3" fill="#ef9646"/>'}</g>`,
          )
          .join("")
      : ""
  }
+ ${lantern}
  </g>`;
 }
 export function growth(day) {
@@ -260,15 +329,36 @@ function meadow(day) {
 function garden(items) {
   const group = items.slice(0, 5),
     leaves = Object.values(stats()).some((d) => d.reached);
-  return `<svg viewBox="0 0 510 152" aria-hidden="true"><circle class="gardenSun" cx="414" cy="40" r="28" fill="#ffcb78"/>
- <g class="gardenCloud" fill="#fffdf6" opacity=".78"><circle cx="108" cy="34" r="14"/><circle cx="124" cy="29" r="18"/><circle cx="142" cy="35" r="12"/><rect x="106" y="34" width="38" height="12" rx="6"/></g>
- <g class="gardenCloud" style="animation-delay:-9s" fill="#fffdf6" opacity=".62"><circle cx="310" cy="24" r="10"/><circle cx="322" cy="20" r="13"/><circle cx="334" cy="25" r="9"/></g>
- <path d="M0 100Q125 26 275 85T510 62V152H0Z" fill="#b9d8bb"/>
- <path d="M0 98Q130 139 320 94T510 103V152H0Z" fill="#96c593"/>
- <path d="M0 123Q244 90 510 125V152H0Z" fill="#649e7d"/>
- ${group.length ? group.map((item, i) => `<g transform="translate(${255 + (i - (group.length - 1) / 2) * 99} ${i % 2 ? 8 : 17})">${tree(item, i, leaves)}</g>`).join("") : '<ellipse cx="256" cy="117" rx="16" ry="8" fill="#805e39"/>'}
- ${meadow(stats()[date()])}
+  const style = getGardenStyle();
+  const cards = db?.data?.cards || [];
+  const today = date();
+  const hills =
+    style.sky === "night"
+      ? ["#38545c", "#2d4c4e", "#1e3d3d"]
+      : style.sky === "golden"
+        ? ["#e2bfa1", "#c5a982", "#6e916a"]
+        : ["#b9d8bb", "#96c593", "#649e7d"];
+  const skyArt =
+    style.sky === "night"
+      ? `<circle cx="416" cy="36" r="19" fill="#fff3c9"/><circle cx="424" cy="32" r="17" fill="#233749"/>
+        ${[[62,22],[138,44],[210,18],[285,36],[355,19],[468,52],[178,56]].map(([x,y],j)=>`<circle class="starTwinkle" style="animation-delay:${j * 0.45}s" cx="${x}" cy="${y}" r="${j % 2 ? 1.8 : 2.5}" fill="#fff4c4"/>`).join("")}`
+      : `<circle class="gardenSun" cx="${style.sky === "golden" ? 410 : 414}" cy="${style.sky === "golden" ? 72 : 40}" r="28" fill="${style.sky === "golden" ? "#ff9f64" : "#ffcb78"}"/>
+        <g class="gardenCloud" fill="#fffdf6" opacity=".78"><circle cx="108" cy="34" r="14"/><circle cx="124" cy="29" r="18"/><circle cx="142" cy="35" r="12"/><rect x="106" y="34" width="38" height="12" rx="6"/></g>
+        <g class="gardenCloud" style="animation-delay:-9s" fill="#fffdf6" opacity=".62"><circle cx="310" cy="24" r="10"/><circle cx="322" cy="20" r="13"/><circle cx="334" cy="25" r="9"/></g>`;
+  return `<svg class="gardenScene sky-${style.sky}" viewBox="0 0 510 152" role="img" aria-label="${t("Reading garden")}">${skyArt}
+ <path d="M0 100Q125 26 275 85T510 62V152H0Z" fill="${hills[0]}"/>
+ <path d="M0 98Q130 139 320 94T510 103V152H0Z" fill="${hills[1]}"/>
+ <path d="M0 123Q244 90 510 125V152H0Z" fill="${hills[2]}"/>
+ ${group.length ? group.map((item, i) => `<g transform="translate(${255 + (i - (group.length - 1) / 2) * 99} ${i % 2 ? 8 : 17})">${tree(item, i, leaves, style.trees, plantStage(item, cards, today))}</g>`).join("") : '<ellipse cx="256" cy="117" rx="16" ry="8" fill="#805e39"/>'}
+ ${meadow(stats()[today])}
  </svg>`;
+}
+function gardenControls() {
+  const s = getGardenStyle();
+  return `<div class="gardenCustom" role="group" aria-label="Customize garden">
+    <span class="customGroup">${[["morning","Morning"],["golden","Golden"],["night","Night"]].map(([id,l])=>`<button type="button" data-gsky="${id}" aria-pressed="${s.sky===id}">${l}</button>`).join("")}</span>
+    <span class="customGroup">${[["meadow","Meadow"],["orchard","Orchard"],["bamboo","Bamboo"]].map(([id,l])=>`<button type="button" data-gtree="${id}" aria-pressed="${s.trees===id}">${l}</button>`).join("")}</span>
+  </div>`;
 }
 export function week(log, today = new Date()) {
   return Array.from({ length: 7 }, (_, i) => {
@@ -335,7 +425,7 @@ function report(items) {
     ["Correct answers", sum("right") + "/" + sum("total")],
     ["Reading days", days.filter((d) => d.ms >= 60000).length + "/7"],
   ];
-  return `<section class="report"><div class="garden"><h3>${t("Reading garden")}</h3><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${gardenBadges()}${garden(items)}</div>
+  return `<section class="report"><div class="garden"><h3>${t("Reading garden")}</h3><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${gardenBadges()}${gardenControls()}${garden(items)}</div>
  <div class="week"><h3>${t("Last 7 days")}</h3><div class="bars">${days.map((d) => `<button class="dayBar" type="button" aria-label="${format.format(new Date(d.day + "T12:00:00"))} · ${duration(d.ms, locale)}"><i style="height:${d.ms ? Math.max(3, (d.ms / high) * 48) : 1}px"></i>${d.day.slice(8)}</button>`).join("")}</div>
  <div class="measures">${measures.map(([key, num]) => `<small>${t(key)} <b>${num}</b></small>`).join("")}</div></div></section>`;
 }
@@ -362,6 +452,19 @@ export function libraryView(main, items, esc) {
   main.innerHTML = `<section class="reader"><h2>${t("Your library")}</h2>${report(items)}${badges()}
  <div class="shelfFilter"><input type="search" id="findBook" aria-label="${t("Search library")}" placeholder="${t("Search library")}"><select id="subjectFilter" aria-label="${t("Subject")}"><option value="">${t("All subjects")}</option>${subjects.map((k) => `<option value="${k}">${t(k)}</option>`).join("")}</select>
  <label><input id="onlyMarks" type="checkbox"> ${t("Bookmarks")}</label></div><div class="personalShelf"></div></section>`;
+  const gardenBox = main.querySelector(".garden");
+  gardenBox?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-gsky],[data-gtree]");
+    if (!b) return;
+    const cur = getGardenStyle();
+    setGardenStyle({
+      ...cur,
+      ...(b.dataset.gsky ? { sky: b.dataset.gsky } : {}),
+      ...(b.dataset.gtree ? { trees: b.dataset.gtree } : {}),
+    });
+    gardenBox.querySelector(".gardenCustom").outerHTML = gardenControls();
+    gardenBox.querySelector(".gardenScene").outerHTML = garden(items);
+  });
   for (const bar of main.querySelectorAll(".dayBar"))
     bar.onclick = () => bar.focus({ preventScroll: true });
   const filter = main.querySelector("#subjectFilter"),

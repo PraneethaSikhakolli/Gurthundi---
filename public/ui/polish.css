@@ -1055,6 +1055,60 @@ html.motion-paused .recallEmpty svg.emptyArt {
   }
 }
 
+/* ── Customizable Memory Garden Skies, Stars & Due Lanterns ── */
+.gardenCustom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 10px;
+}
+.customGroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gardenCustom button {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #c3d7c5;
+  background: rgba(255, 254, 249, 0.86);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.gardenCustom button[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+.gardenScene.sky-morning {
+  background: linear-gradient(180deg, #e5f2e8 0%, #f1f7ed 100%);
+}
+.gardenScene.sky-golden {
+  background: linear-gradient(180deg, #f9d8b3 0%, #fce8c9 100%);
+}
+.gardenScene.sky-night {
+  background: linear-gradient(180deg, #213447 0%, #314b59 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-paused) .dueLantern circle:last-child {
+    animation: lanternPulse 2.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  html:not(.motion-paused) .starTwinkle {
+    animation: starBlink 3s ease-in-out infinite;
+  }
+}
+@keyframes lanternPulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.22; }
+  50% { transform: scale(1.25); opacity: 0.48; }
+}
+@keyframes starBlink {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   #ambientCanvas,
   .hero .bookSparks {
