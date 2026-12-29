@@ -110,6 +110,23 @@ test("an explicit denial cannot be cited for positive shade credit", async (t) =
   assert.equal(res.missed.length, 2);
 });
 
+test("a retry keeps its signed facts and rejects altered or cross-passage criteria", async (t) => {
+  const requests = mockReview(t, [1, 0, 2]);
+  const input = { source, lang: "en-IN", explanation };
+  const { rubric } = await api("teach", input);
+  const reply = "Trees give shade, and water evaporating from their leaves cools the air.";
+  requests.length = 0;
+  const retry = await api("teach", { ...input, explanation: reply, rubric });
+  assert.deepEqual(retry.rubric, rubric);
+  assert.equal(retry.remembered.length, 2);
+  assert.equal(requests.length, 3);
+  await assert.rejects(api("teach", { ...input, source: "Another passage.", rubric }), { status: 400 });
+  const changed = structuredClone(rubric);
+  changed.facts[0].idea = "Invented fact";
+  await assert.rejects(api("teach", { ...input, rubric: changed }), { status: 400 });
+  assert.equal(requests.length, 3);
+});
+
 test("saveMissedIdeas saves deduplicated concept cards", () => {
   const missed = [
     {

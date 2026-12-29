@@ -84,6 +84,7 @@ export function openTeachOwl({
   $("#teachBack").onclick = back;
   speak.onclick = () => recordVoice(speak);
 
+  let rubric;
   async function evaluate() {
     const explanation = area.value.trim();
     if (!explanation) {
@@ -96,7 +97,8 @@ export function openTeachOwl({
     area.readOnly = true;
     result.innerHTML = `<div class="teachStatus" role="status">${t("The Owl is comparing your explanation with the source…")}</div>`;
     try {
-      const data = await api("teach", { source, explanation, lang });
+      const data = await api("teach", { source, explanation, lang, rubric });
+      rubric = data.rubric;
       if (!result.isConnected) return;
       const total = data.remembered.length + data.missed.length;
       if (total > 0 && recordAnswer) recordAnswer(data.remembered.length, total);

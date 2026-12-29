@@ -1,5 +1,6 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { skipped } from "./evidence.js";
-import { cached, chat, httpError } from "../providers/sarvam/client.js";
+import { cached, chat, httpError, key } from "../providers/sarvam/client.js";
 import { matchesScript } from "../public/js/core.js";
 import { messages } from "../public/js/messages.js";
 import { sentences } from "../public/domain/study.js";
@@ -44,14 +45,30 @@ ${style} Return {"facts":[{"idea":"one short fact","sourceId":1}]} using the giv
   return facts;
 }
 
-export async function teach(source, explanation, lang, style) {
+// Carry the same criteria across stateless workers. Bind them to this passage
+// and language so a client cannot substitute its own facts on retry.
+function sign(source, lang, facts) {
+  if (!key()) throw httpError(401);
+  return createHmac("sha256", key())
+    .update(JSON.stringify(["owl-rubric-v1", source, lang, facts]))
+    .digest("hex");
+}
+
+export async function teach(source, explanation, lang, style, rubric) {
   // Preserve the original words and avoid splitting questions or short noun lists.
   const answer = lines(explanation).flatMap(sentence => {
     if (/[?？]$/u.test(sentence)) return [sentence];
     const parts = sentence.split(/,?\s+(?:and|but|మరియు|और|व|এবং|અને|ಮತ್ತು|ഒപ്പം|കൂടാതെ|மற்றும்|ਅਤੇ|ଏବଂ)\s+|;\s*/iu);
     return parts.every(part => part.trim().includes(" ")) ? parts : [sentence];
   });
-  const facts = await cached(["teach-facts", source, lang], () => keyFacts(source, lang, style));
+  if (rubric !== undefined) {
+    if (!Array.isArray(rubric?.facts) || typeof rubric.signature !== "string" ||
+        !/^[a-f0-9]{64}$/.test(rubric.signature) ||
+        !timingSafeEqual(Buffer.from(rubric.signature), Buffer.from(sign(source, lang, rubric.facts)))) {
+      throw httpError(400);
+    }
+  }
+  const facts = rubric?.facts ?? await cached(["teach-facts", source, lang], () => keyFacts(source, lang, style));
 
   // Compare one idea at a time. Never give the reviewer other facts to borrow.
   const checks = await Promise.all(facts.map(async ({ idea, sourceSentence }) => {
@@ -83,5 +100,10 @@ Otherwise return {"answerId":1} using the actual ID of the single best matching 
   const tip = missed.length
     ? "Try saying the key idea once before moving on."
     : "You recalled the key idea.";
-  return { remembered: [...remembered].sort((a, b) => answer.indexOf(a) - answer.indexOf(b)), missed, encouragement: messages[lang]?.[tip] || tip };
+  return {
+    rubric: rubric ?? { facts, signature: sign(source, lang, facts) },
+    remembered: [...remembered].sort((a, b) => answer.indexOf(a) - answer.indexOf(b)),
+    missed,
+    encouragement: messages[lang]?.[tip] || tip,
+  };
 }

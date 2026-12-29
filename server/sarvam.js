@@ -474,7 +474,7 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
     const style = lang === "te-IN"
       ? "Write facts in everyday Telugu in Telugu script. " + spokenTelugu
       : "Write facts in simple " + languages[lang] + " using its native script.";
-    return teach(sourceText, explanation, lang, style);
+    return teach(sourceText, explanation, lang, style, b.rubric);
   }
   if (action === "grade") {
     const question = plain(b.question, 900);
