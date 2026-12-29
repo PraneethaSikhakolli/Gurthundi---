@@ -1,3 +1,4 @@
+import { teach } from "./teach.js";
 import { contradictions, auditScenes } from "../providers/sarvam/prism.js";
 import { dictate } from "../providers/sarvam/dictate.js";
 import { verifyQuiz, curateQuiz, skipped } from "./evidence.js";
@@ -470,49 +471,10 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
   if (action === "teach") {
     const sourceText = plain(b.source, 12000);
     const explanation = plain(b.explanation, 6000);
-    const canonical = (s) => s.normalize("NFC").replace(/\s+/gu, " ").trim();
-    const canonSource = canonical(sourceText);
-    const style =
-      lang === "te-IN"
-        ? "Write remembered ideas, missed ideas, and encouragement in everyday spoken Telugu in Telugu script. " +
-          spokenTelugu
-        : "Write remembered ideas, missed ideas, and encouragement in simple, clear " +
-          languages[lang] +
-          " using its native script.";
-    const r = await chat(
-      `${style} You are the Reading Owl listening to a student explain a study passage from memory. Address the reader directly and warmly in second person. Never refer to the user or student in third person. Judge STRICTLY against sourceText only — never invent outside facts or grade style/grammar. Accept paraphrases and mixed-language terms. Return JSON {"remembered":["short idea they got right"],"missed":[{"idea":"short important idea missing or wrong","sourceSentence":"EXACT verbatim sentence copied from sourceText"}],"encouragement":"one warm sentence"}. Include 0 to 5 remembered points and 0 to 4 missed points. Every sourceSentence MUST be copied verbatim from sourceText in its original script.`,
-      { sourceText, studentExplanation: explanation },
-      1200,
-    );
-    const remembered = Array.isArray(r.remembered)
-      ? r.remembered
-          .filter((x) => typeof x === "string" && x.trim())
-          .map((x) => x.trim().slice(0, 300))
-          .slice(0, 5)
-      : [];
-    const missed = Array.isArray(r.missed)
-      ? r.missed
-          .filter(
-            (m) =>
-              m &&
-              typeof m.idea === "string" &&
-              m.idea.trim() &&
-              typeof m.sourceSentence === "string" &&
-              m.sourceSentence.trim().length >= 8 &&
-              canonSource.includes(canonical(m.sourceSentence)),
-          )
-          .map((m) => ({
-            idea: m.idea.trim().slice(0, 300),
-            sourceSentence: m.sourceSentence.trim().slice(0, 900),
-          }))
-          .slice(0, 4)
-      : [];
-    const encouragement =
-      typeof r.encouragement === "string" &&
-      readerFeedback(r.encouragement, lang)
-        ? r.encouragement.trim().slice(0, 400)
-        : "";
-    return { remembered, missed, encouragement };
+    const style = lang === "te-IN"
+      ? "Write facts in everyday Telugu in Telugu script. " + spokenTelugu
+      : "Write facts in simple " + languages[lang] + " using its native script.";
+    return teach(sourceText, explanation, lang, style);
   }
   if (action === "grade") {
     const question = plain(b.question, 900);

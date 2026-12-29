@@ -3,8 +3,12 @@ import assert from "node:assert/strict";
 import { api } from "../server/sarvam.js";
 import { validResponse } from "../public/domain/contracts.js";
 import { saveMissedIdeas } from "../public/ui/teach.js";
+import { readings } from "../public/domain/samples.js";
 
-test("teach route grades strictly against source and drops ungrounded citations", async (t) => {
+const explanation = "Trees give us shade. They block sunlight, so the ground stays cooler.";
+const source = readings[0].text;
+
+function mockReview(t, checks) {
   const old = process.env.SARVAM_API_KEY;
   process.env.SARVAM_API_KEY = "mock-key";
   t.after(() => {
@@ -12,44 +16,66 @@ test("teach route grades strictly against source and drops ungrounded citations"
     else process.env.SARVAM_API_KEY = old;
   });
 
-  const source =
-    "Trees cool streets by shading pavement. Leaves also release water vapour through evaporation, which absorbs heat from the air.";
-
-  t.mock.method(globalThis, "fetch", async () =>
-    Response.json({
-      choices: [
-        {
-          message: {
-            content: JSON.stringify({
-              remembered: ["Trees shade pavement to reduce heat."],
-              missed: [
-                {
-                  idea: "Evaporation from leaves cools the air.",
-                  sourceSentence:
-                    "Leaves also release water vapour through evaporation, which absorbs heat from the air.",
-                },
-                {
-                  idea: "Hallucinated claim.",
-                  sourceSentence: "Roots generate electricity underground.",
-                },
-              ],
-              encouragement: "Nice start — try adding how leaves cool the air!",
-            }),
-          },
-        },
-      ],
-    }),
-  );
-
-  const res = await api("teach", {
-    lang: "en-IN",
-    source,
-    explanation: "Trees provide shade on hot streets.",
+  const requests = [];
+  const facts = [
+    { idea: "Shade blocks sunlight.", sourceId: 3 },
+    { idea: "Roots take up water.", sourceId: 5 },
+    { idea: "Evaporation cools the air.", sourceId: 7 },
+  ];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const data = JSON.parse(JSON.parse(options.body).messages[1].content);
+    requests.push(data);
+    const index = facts.findIndex(f => f.idea === data.idea);
+    const result = data.passage ? { facts } : {
+      answerId: checks[index],
+      remembered: ["Roots take up water."],
+    };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(result) } }] });
   });
+  return requests;
+}
+
+test("shade-only answer earns only its own words, even with invented model praise", async (t) => {
+  const requests = mockReview(t, [2, 0, 0]);
+  const res = await api("teach", { lang: "en-IN", source, explanation });
   assert.equal(validResponse("teach", res), true);
-  assert.equal(res.remembered.length, 1);
-  assert.equal(res.missed.length, 1);
-  assert.match(res.missed[0].sourceSentence, /evaporation/);
+  assert.deepEqual(Object.keys(requests[0]), ["passage"]);
+  assert.equal(requests.length, 4);
+  for (const check of requests.slice(1)) {
+    assert.deepEqual(Object.keys(check), ["studentAnswer", "idea"]);
+    assert.equal(check.studentAnswer.map(x => x.text).join(" "), explanation);
+  }
+  assert.deepEqual(res.remembered, ["They block sunlight, so the ground stays cooler."]);
+  assert.equal(res.missed.length, 2);
+  assert.match(res.missed[0].sourceSentence, /^Roots/);
+  assert.match(res.missed[1].sourceSentence, /evaporation/);
+  assert.ok(res.missed.every(x => source.includes(x.sourceSentence)));
+});
+
+test("reject a passage ID outside the answer instead of scoring it", async (t) => {
+  mockReview(t, [5, 0, 0]);
+  await assert.rejects(api("teach", { lang: "en-IN", source, explanation }), { status: 502 });
+});
+
+test("questions cannot earn credit even if the grader selects them", async (t) => {
+  mockReview(t, [1, 0, 0]);
+  const result = await api("teach", { lang: "en-IN", source, explanation: "Do trees block sunlight?" });
+  assert.deepEqual(result.remembered, []);
+  assert.equal(result.missed.length, 3);
+});
+
+test("a skipped answer cannot earn points", async (t) => {
+  mockReview(t, [1, 1, 1]);
+  const res = await api("teach", { lang: "en-IN", source, explanation: "I don’t know." });
+  assert.deepEqual(res.remembered, []);
+  assert.equal(res.missed.length, 3);
+});
+
+test("one Telugu answer sentence cannot count twice", async (t) => {
+  mockReview(t, [1, 1, 0]);
+  const reply = "చెట్లు నీడ ఇస్తాయి.";
+  const res = await api("teach", { lang: "en-IN", source, explanation: reply });
+  assert.deepEqual(res.remembered, [reply]);
 });
 
 test("saveMissedIdeas saves deduplicated concept cards", () => {

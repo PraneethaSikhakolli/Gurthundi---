@@ -106,7 +106,7 @@ export function openTeachOwl({
         <div class="teachColumns">
           <div class="teachBox good">
             <h3>✓ ${t("You remembered")} (${data.remembered.length})</h3>
-            ${data.remembered.length ? `<ul>${data.remembered.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">${t("Add a bit more detail next time.")}</p>`}
+            ${data.remembered.length ? `<ul>${data.remembered.map((x) => `<li>“${esc(x)}”</li>`).join("")}</ul>` : `<p class="muted">${t("Add a bit more detail next time.")}</p>`}
           </div>
           <div class="teachBox miss">
             <h3>○ ${t("You missed")} (${data.missed.length})</h3>
