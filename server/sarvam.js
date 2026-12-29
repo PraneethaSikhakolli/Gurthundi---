@@ -480,7 +480,7 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
           languages[lang] +
           " using its native script.";
     const r = await chat(
-      `${style} You are the Reading Owl listening to a student explain a study passage from memory. Judge STRICTLY against sourceText only — never invent outside facts or grade style/grammar. Accept paraphrases and mixed-language terms. Return JSON {"remembered":["short idea they got right"],"missed":[{"idea":"short important idea missing or wrong","sourceSentence":"EXACT verbatim sentence copied from sourceText"}],"encouragement":"one warm sentence"}. Include 0 to 5 remembered points and 0 to 4 missed points. Every sourceSentence MUST be copied verbatim from sourceText in its original script.`,
+      `${style} You are the Reading Owl listening to a student explain a study passage from memory. Address the reader directly and warmly in second person. Never refer to the user or student in third person. Judge STRICTLY against sourceText only — never invent outside facts or grade style/grammar. Accept paraphrases and mixed-language terms. Return JSON {"remembered":["short idea they got right"],"missed":[{"idea":"short important idea missing or wrong","sourceSentence":"EXACT verbatim sentence copied from sourceText"}],"encouragement":"one warm sentence"}. Include 0 to 5 remembered points and 0 to 4 missed points. Every sourceSentence MUST be copied verbatim from sourceText in its original script.`,
       { sourceText, studentExplanation: explanation },
       1200,
     );
@@ -509,7 +509,7 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
       : [];
     const encouragement =
       typeof r.encouragement === "string" &&
-      matchesScript(r.encouragement, lang)
+      readerFeedback(r.encouragement, lang)
         ? r.encouragement.trim().slice(0, 400)
         : "";
     return { remembered, missed, encouragement };
@@ -522,7 +522,8 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
       const key = correct
         ? "You recalled the key idea."
         : "Try saying the key idea once before moving on.";
-      return messages[lang]?.[key] || key;
+      const lead = messages[lang]?.[key] || key;
+      return matchesScript(expected, lang) ? lead + " " + expected : lead;
     }
     if (skipped(reply)) return { correct: false, feedback: fallback(false) };
     // Speech recognition often adds punctuation. Keep numbers and internal symbols intact.
@@ -534,19 +535,24 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
     if (canonical(expected) && canonical(reply) === canonical(expected))
       return { correct: true, feedback: fallback(true) };
     const r = await chat(
-      "Compare reply with expected meaning allowing paraphrases and mixed languages. Require a substantive answer. Reject contradictions, uncertainty alone, refusal, or claims that information is missing. Return {correct:boolean,feedback:string}. In one short sentence, name the exact fact they recalled or explain the missing fact using the expected answer. Never comment on language proficiency or generic correctness. Write in " +
+      "Compare reply with expected meaning allowing paraphrases and mixed languages. Require a substantive answer. Reject contradictions, uncertainty alone, refusal, or claims that information is missing. Return {correct:boolean,feedback:string}. Speak warmly to the reader in second person, never about a user or student. In one or two short sentences acknowledge exactly what they recalled and supply any missing fact from expected. Never comment on language proficiency or generic correctness. Write in " +
         (lang === "te-IN" ? "Telugu. " + spokenTelugu : languages[lang]),
       { question, expected, reply },
     );
     if (typeof r.correct !== "boolean") throw httpError(502);
     return {
       correct: r.correct,
-      feedback: matchesScript(r.feedback, lang)
+      feedback: readerFeedback(r.feedback, lang)
         ? plain(r.feedback, 900)
         : fallback(r.correct),
     };
   }
   throw Error("Unknown action");
+}
+
+function readerFeedback(value, lang) {
+  return typeof value === "string" && matchesScript(value, lang) &&
+    !/\b(?:the )?(?:user|student|learner)\b|వినియోగదార|उपयोगकर्ता|यूज़र|वापरकर्त|ব্যবহারকারী|பயனர்|ಬಳಕೆದಾರ|ഉപയോക്താ|વપરાશકર્તા|ਵਰਤੋਂਕਾਰ|ବ୍ୟବହାରକାରୀ/iu.test(value);
 }
 
 export async function translateExcerpt(input, lang) {

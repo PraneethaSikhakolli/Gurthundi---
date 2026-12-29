@@ -198,7 +198,7 @@ test("Translated review restores question order and rejects wrong-script feedbac
         reply: "ये पौधे हैं",
       })
     ).feedback,
-    "आपने मुख्य विचार याद कर लिया।",
+    "आपने मुख्य विचार याद कर लिया। पौधे",
   );
   translations.Water = "Water";
   await assert.rejects(api("questions", data));
