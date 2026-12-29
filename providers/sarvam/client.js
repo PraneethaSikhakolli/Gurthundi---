@@ -4,6 +4,8 @@ import { parseEnv } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 export const models = Object.freeze({
   chat: "sarvam-105b",
+  dictate: "dictate-v1",
+  prism: "sarvam-prism",
   tts: "bulbul:v4-flash",
   fallback: "bulbul:v3",
   stt: "saaras:v4",

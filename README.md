@@ -31,6 +31,14 @@ Paste a passage, take a photo or upload study material. Pick a section or highli
 
 Under **Try a sample**, choose Stories, 2-min reads or Quick Explain. Start with the included science, editorial or computing readings. Bodyville is a ready-made biology story with local quizzes. Document classification is heuristic. Avoid uploading private documents.
 
+## Dictate study notes
+
+1. Choose the language you will speak under **Chapter language**. Open **Paste text → Dictate notes** and allow microphone access. The same option is available when retelling a story.
+2. Pause between ideas. Editable text appears after each segment. Select **Stop recording** and wait for the final words before leaving the page.
+3. Review names, numbers and formulas before studying. For longer notes, use Focus Reader or select an excerpt for a story.
+
+Keep the tab open. The browser sends mono audio to Sarvam in segments of up to 24 seconds for up to 30 minutes per session. This needs HTTPS or localhost and AudioWorklet support. Speech can split at a boundary. Graded answers still use Saaras to avoid rewriting the student's response.
+
 ## Language and audio
 
 - The header changes the website language. **Chapter language** selects the study language. In Focus Reader, **Explain in** keeps the original text visible while changing the help language.
@@ -105,7 +113,11 @@ The last two commands use live credits. **API health** in the help menu shows re
 | Stories, definitions, feedback and analogies | Token Factory · sarvam-105b |
 | Contextual language support | mayura:v1, sarvam-translate:v1 and Transliteration |
 | Pronunciation and narration | bulbul:v4-flash with bulbul:v3 fallback |
+| Live note dictation and retelling | Dictate · dictate-v1 |
+| Story contradiction check | Prism · sarvam-prism |
 | Voice recall | saaras:v4 |
+
+Each story requires a separate 105B review with source quotes. Prism checks five scenes in one request. A contradiction probability of at least 0.90 triggers a rewrite or rejection. If Prism is unavailable, the required source review still applies. Stories get one retry. Check important details against the original passage.
 
 ## Code map
 

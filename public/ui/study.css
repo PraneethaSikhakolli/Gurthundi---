@@ -438,3 +438,14 @@ body:has(.roomStrip:not([hidden])) .daily .roomOpen {
   font-size: 14px;
   pointer-events: none;
 }
+
+.dictation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block: 8px;
+}
+.dictation small { color: var(--soft); flex: 1 1 12em; }
+.dictation button { min-height: 44px; }
+.dictation ~ .controls .choices[inert] { opacity: .55; }

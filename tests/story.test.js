@@ -274,3 +274,46 @@ test("Planner-provided source titles cannot become fictional observer names", as
   );
   assert.equal(attempts, 2);
 });
+
+test("A contradiction triggers a targeted retry with the earlier draft", async () => {
+  const sample = examples[0];
+  let attempts = 0,
+    checks = 0;
+  const story = await generateStory(
+    sample.text,
+    "English",
+    async (prompt, input) => {
+      if (input.rows) return verdict(input.rows);
+      if (input.bodies) return { bodies: input.bodies };
+      if (++attempts === 2) {
+        assert.match(prompt, /Scene 3 contradicts/);
+        assert.equal(input.previous.scenes.length, 5);
+      }
+      return structuredClone(sample);
+    },
+    true,
+    async () => (++checks === 1 ? [0, 0, 0.98, 0, 0] : [0, 0, 0, 0, 0]),
+  );
+  assert.equal(story.scenes.length, 5);
+  assert.equal(checks, 2);
+});
+
+test("A named historical person may recur without turning a technical term into a name", async () => {
+  const sample = examples[0];
+  const text =
+    "Ashoka ruled from Pataliputra. The army conquered Kalinga. An inscription described suffering. The king expressed regret. He encouraged public welfare.";
+  const story = await generateStory(text, "English", async (_, data) => {
+    if (data.numberedPassage)
+      return { people: ["Ashoka"], lines: [1, 2, 3, 4, 5] };
+    if (data.rows) return verdict(data.rows);
+    if (data.bodies) return { bodies: data.bodies };
+    const draft = structuredClone(sample);
+    draft.cast[0].name = "Ashoka";
+    draft.scenes.forEach((s,i) => {
+      s.body = "Ravi reads about Ashoka. " + data.evidence[i];
+      s.heading = "Ravi's notes";
+    });
+    return draft;
+  });
+  assert.equal(story.cast[0].name, "Ashoka");
+});
