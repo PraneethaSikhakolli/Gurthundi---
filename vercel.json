@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "node server/pdf-assets.js && cp -R public dist",
+  "buildCommand": "node server/pdf-assets.js && mkdir -p dist && cp -R public/. dist/ && test -s dist/ui/dictate.js && test -s dist/ui/teach.js",
   "outputDirectory": "dist",
   "functions": {
     "api/*.js": { "maxDuration": 180 }

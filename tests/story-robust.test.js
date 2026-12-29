@@ -8,9 +8,9 @@ import { validResponse } from "../public/domain/contracts.js";
 
 function verdict(rows) {
   return {
-    checks: rows.map(({ source }) => ({
+    checks: rows.map(({ allowed }) => ({
       supported: true,
-      quote: source.slice(0, 15),
+      sourceId: allowed[0],
     })),
   };
 }
@@ -209,4 +209,25 @@ test("validResponse rejects malformed story quality probabilities", () => {
     }),
     false,
   );
+});
+
+test("An unsupported optional rewrite cannot replace a verified scene", async () => {
+  const sample = examples[0];
+  const chat = async (_, input) => {
+    if (input.rows) {
+      const report = verdict(input.rows);
+      if (input.rows[2].scene.heading === "Unsupported") report.checks[2].supported = false;
+      return report;
+    }
+    if (input.repairsNeeded)
+      return { repairs: [{ sceneNumber: 3, heading: "Unsupported", body: sample.scenes[2].body }] };
+    if (input.bodies) return { bodies: input.bodies };
+    return structuredClone(sample);
+  };
+  const audit = async () => sample.scenes.map((_, i) => ({
+    contradiction: 0.02, grounded: i === 2 ? 0.3 : 0.98, readability: 0.9,
+  }));
+  const story = await generateStory(sample.text, "English", chat, true, null, { audit });
+  assert.equal(story.scenes[2].heading, sample.scenes[2].heading);
+  assert.equal(story.quality.scenes[2].repaired, false);
 });

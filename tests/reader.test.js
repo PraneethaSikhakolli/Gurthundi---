@@ -53,7 +53,7 @@ test("Sarvam request flow with mock responses only", async (t) => {
       case "sarvam-105b":
         if (JSON.parse(b.messages[1].content).rows)
           return response(
-            JSON.stringify({ checks: [{ supported: true, quote: "Trees" }] }),
+            JSON.stringify({ checks: [{ supported: true, sourceId: 1 }] }),
           );
         return response(
           JSON.stringify(
@@ -115,7 +115,7 @@ test("each topic is taught separately and recall sees only the explanations", as
     const input = JSON.parse(JSON.parse(opts.body).messages[1].content);
     let result;
     if (input.rows)
-      result = { checks: [{ supported: true, quote: "One more fact." }] };
+      result = { checks: [{ supported: true, sourceId: 1 }] };
     else if (input.passage) {
       const second = input.passage.startsWith("Second topic");
       if (!second) assert(!input.passage.includes("Second topic"));

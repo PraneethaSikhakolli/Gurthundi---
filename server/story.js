@@ -178,7 +178,15 @@ export async function generateStory(
         `Identify the subject of this passage. For a personal résumé, CV, job application, receipt, invoice, timetable, form or list of contact details return only {"reference":true}. Otherwise treat it as study material. Pick five complete sentences spanning all sections, in order. Prefer clear central facts. Skip headings and damaged text. Use this plot brief: ${direction} Plan five connected actions that show the evidence. List only real people explicitly named in the source under people, using their original spellings. Return JSON {"people":[],"lines":[1,2,3,4,5],"outline":["specific opening action","concrete obstacle","decision","consequence","ending"]}.`,
         { numberedPassage: numbered },
       );
-  if (plan.reference === true) return { reference: true };
+  if (plan.reference === true) {
+    if (lines.length < 5) return { reference: true };
+    // Confirm an ambiguous classification separately from creative planning.
+    const review = await chat(
+      'Does this passage explain a concept, process or historical event? Educational prose is study material even when numbered. Exclude résumés, schedules, contact lists, forms and bills. Return JSON {"study":boolean}.',
+      { passage: text },
+    );
+    if (review.study !== true) return { reference: true };
+  }
   const picks = Array.isArray(plan.lines)
     ? plan.lines.map(Number).sort((a, b) => a - b)
     : [];
@@ -231,7 +239,7 @@ export async function generateStory(
       ? "నీ స్నేహితుడికి చిన్న కథ చెబుతున్నట్టు రాయి. రోజూ ఇంట్లో మాట్లాడే తెలుగు వాడు. చిన్న వాక్యాలు. అనవసరంగా ఇంగ్లీషు కలపకు. పేర్లు తెలుగులోనే రాయి. సహజంగా ఉండే చోట సైన్స్ పదాల్ని తెలుగు అక్షరాల్లో రాయి."
       : "Use everyday words, short sentences and active verbs.";
   const instructions = `Write a vivid continuous five-scene story for a teenager in ${language}. ${style}
-${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Use natural single first names suited to this language and setting. Never invent names from fragments of technical terms. Choose two recurring names that suit this plot and language. In a historical story use two fictional observers such as Mira and Ravi. Keep historical subjects in the facts, separate from the observers. Do not use placeholder headings. Each paragraph must convey its own supplied fact explicitly, including who did what, alongside the fictional action. Both short character names must occur verbatim in at least two scenes each. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place, palace, inscription, shield, peace. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
+${direction} Use the premise and exactly the given sequence of facts. Each scene should show the corresponding fact through an action. No extra scientific claims, no speeches or lessons. Let the last scene answer the opening problem. Use natural single first names suited to this language and setting. Never invent names from fragments of technical terms. Choose two recurring names that suit this plot and language. In a historical story use two fictional observers such as Mira and Ravi. Keep historical subjects in the facts, separate from the observers. Do not use placeholder headings. Each paragraph must convey its own supplied fact explicitly, including who did what, alongside the fictional action. Use both names as standalone words in scenes 1 and 5, with identical spelling and no attached suffixes. Use direct address or dialogue to avoid inflection. Preserve the meaning, uncertainty, numbers and technical codes. Return JSON {"title":"story title","setting":"place","cast":[{"name":"short first name","role":"real identity"}],"scenes":[{"heading":"caption","body":"two or three short sentences","visual":["left symbol","right symbol","action","left label","right label"]}]}. Use the native script of ${language} for all story text, including titles, character names, roles and labels. Transliterating names is required. For visual choose two symbols from page, tree, sun, water, person, data, answer, search, idea, place, palace, inscription, shield, peace. Choose action search for looking up information, flow for transfer from left to right, compare for contrasts or focus for inspection. Keep symbol and action codes in English. Vary by scene. Each label must name a concept from that specific source sentence, under 15 characters.`;
   let correction = "",
     previous;
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -262,7 +270,7 @@ ${direction} Use the premise and exactly the given sequence of facts. Each scene
         : "";
       const edit = await chat(
         `Copyedit this short story in ${language}. ${style}
-Preserve its voice, named characters, sequence and ending. Check each paragraph against its corresponding evidence. Keep the key details and technical codes. Repair any missing key fact in its paragraph. Do not invent numbers. Preserve uncertainty. Avoid unrelated accidents or extra science. Do not add facts or repeat the excerpt. Keep each character's exact name in at least two paragraphs. Return JSON {"bodies":["first","second","third","fourth","fifth"]}, five finished paragraphs. ${castRequest}`,
+Preserve its voice, named characters, sequence and ending. Check each paragraph against its corresponding evidence. Keep the key details and technical codes. Repair any missing key fact in its paragraph. Do not invent numbers. Preserve uncertainty. Avoid unrelated accidents or extra science. Do not add facts or repeat the excerpt. Keep both exact names as separate words in the first and last paragraphs. Do not attach grammatical endings to names there. Return JSON {"bodies":["first","second","third","fourth","fifth"]}, five finished paragraphs. ${castRequest}`,
         {
           characters: draft.cast,
           bodies: draft.scenes.map((s) => s.body),
@@ -303,18 +311,16 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
             "Each scene needs a specific heading and only numbers from its own excerpt.",
           );
       }
-      const rows = final.scenes.map(({ excerpt, ...scene }) => ({
-        source: excerpt,
-        scene,
-        cast: final.cast,
-        title: final.title,
-      }));
-      await verifyEvidence(
-        rows,
-        language,
-        chat,
-        "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles. A genuine historical person named in the source is allowed. Check the scene text and captions in the target language, ignoring English visual codes.",
-      );
+      const review = async (story) => {
+        const rows = story.scenes.map(({ excerpt, ...scene }) => ({
+          source: excerpt, scene, cast: story.cast, title: story.title,
+        }));
+        await verifyEvidence(rows, language, chat,
+          "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles. A genuine historical person named in the source is allowed. Check the scene text and captions in the target language, ignoring English visual codes.",
+        );
+        return rows;
+      };
+      const rows = await review(final);
       let quality = null;
       const repairedSet = new Set();
       if (audit) {
@@ -326,30 +332,30 @@ Preserve its voice, named characters, sequence and ending. Check each paragraph 
             )
             .filter((i) => i >= 0);
           if (flagged.length && flagged.length <= 3) {
-            const didRepair = await repairScenes(
-              final,
-              flagged,
-              language,
-              style,
-              chat,
-            );
-            if (didRepair) {
-              flagged.forEach((i) => repairedSet.add(i));
-              const updatedRows = final.scenes.map(({ excerpt, ...scene }) => ({
-                source: excerpt,
-                scene,
-                cast: final.cast,
-                title: final.title,
-              }));
-              await verifyEvidence(
-                updatedRows,
-                language,
-                chat,
-                "Each scene must illustrate a key fact from its own excerpt. Fictional framing is fine. Reject generic filler, unrelated headings or labels, inconsistent names, fabricated names made from passage terms, or titles of the same person treated as distinct characters. Require natural names and stable roles. A genuine historical person named in the source is allowed. Check the scene text and captions in the target language, ignoring English visual codes.",
-              );
-              const recheck = await audit(updatedRows);
-              if (Array.isArray(recheck) && recheck.length === 5)
-                report = recheck;
+            // A proposed rewrite must earn its own evidence and Prism scores.
+            const candidate = structuredClone(final);
+            if (await repairScenes(candidate, flagged, language, style, chat)) {
+              try {
+                checkStory({
+                  ...candidate,
+                  scenes: candidate.scenes.map((s, i) => ({ ...s, line: i + 1 })),
+                }, evidence);
+                const recheck = await audit(await review(candidate));
+                if (recheck?.length === 5 && recheck.every(r => r.contradiction < 0.9)) {
+                  for (const i of flagged) {
+                    const old = final.scenes[i], next = candidate.scenes[i];
+                    if (old.body !== next.body || old.heading !== next.heading)
+                      repairedSet.add(i);
+                  }
+                  final.scenes = candidate.scenes;
+                  report = recheck;
+                }
+              } catch (error) {
+                // Keep the verified original only if Prism did not flag a contradiction.
+                if (report.some(r => r.contradiction >= 0.85) ||
+                    (error.code !== "UNVERIFIED" && !/^Each /.test(error.message)))
+                  throw error;
+              }
             }
           }
           const bad = report.findIndex((r) => r && r.contradiction >= 0.9);

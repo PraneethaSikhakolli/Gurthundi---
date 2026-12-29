@@ -171,7 +171,7 @@ test("Translated review restores question order and rejects wrong-script feedbac
             content: JSON.stringify(
               JSON.parse(JSON.parse(opts.body).messages[1].content).rows
                 ? {
-                    checks: Array(2).fill({ supported: true, quote: "Plants" }),
+                    checks: Array(2).fill({ supported: true, sourceId: 1 }),
                   }
                 : { correct: true, feedback: "Good!" },
             ),
@@ -191,9 +191,14 @@ test("Translated review restores question order and rejects wrong-script feedbac
   const pack = await api("questions", data);
   assert.equal(pack.questions[0].answer, "पौधे");
   assert.equal(
-    (await api("grade", { ...pack.questions[0], lang: "hi-IN", reply: "पौधे" }))
-      .feedback,
-    "",
+    (
+      await api("grade", {
+        ...pack.questions[0],
+        lang: "hi-IN",
+        reply: "ये पौधे हैं",
+      })
+    ).feedback,
+    "आपने मुख्य विचार याद कर लिया।",
   );
   translations.Water = "Water";
   await assert.rejects(api("questions", data));
@@ -216,7 +221,7 @@ test("A frequency question asks for a count in every study language", async () =
   ];
   const facts = ["The term appears 135 times."];
   const review = async () => ({
-    checks: [{ supported: true, quote: "135 times" }],
+    checks: [{ supported: true, sourceId: 1 }],
   });
   for (const [i, lang] of "en te hi ta kn ml mr bn gu pa od"
     .split(" ")
@@ -231,4 +236,70 @@ test("A frequency question asks for a count in every study language", async () =
     verifyQuiz([{ question, answer }], facts, "te-IN", review);
   await check("అశ్వ అనే పదం ఎన్నిసార్లు వచ్చింది?", "౧౩౫ సార్లు");
   await assert.rejects(check("అశ్వ పదం 135 సార్లు వచ్చింది?", "135 సార్లు"));
+});
+
+test("Typed Telugu skip never earns credit even if a model would accept it", async (t) => {
+  const old = process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY = "test";
+  t.after(() => {
+    if (old === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = old;
+  });
+  const fetch = t.mock.method(globalThis, "fetch", () =>
+    assert.fail("Unexpected grading request"),
+  );
+  const result = await api("grade", {
+    lang: "te-IN",
+    question: "ప్రతి ప్యాకెట్‌లో ఏముంటుంది?",
+    answer: "అడ్రస్",
+    reply: "నాకు తెలియదు.",
+  });
+  assert.equal(result.correct, false);
+  assert.match(result.feedback, /\p{Script=Telugu}/u);
+  const exact = await api("grade", {
+    lang: "te-IN",
+    question: "ప్రతి ప్యాకెట్‌లో ఏముంటుంది?",
+    answer: "అడ్రస్",
+    reply: "అడ్రస్.",
+  });
+  assert.equal(exact.correct, true);
+  assert.match(exact.feedback, /\p{Script=Telugu}/u);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("A malformed row is isolated and a copied English answer is localized before review", async (t) => {
+  const old = process.env.SARVAM_API_KEY;
+  process.env.SARVAM_API_KEY = "test";
+  t.after(() => {
+    if (old === undefined) delete process.env.SARVAM_API_KEY;
+    else process.env.SARVAM_API_KEY = old;
+  });
+  const answer = "ప్రతి ప్యాకెట్‌లో చిరునామా ఉంటుంది.";
+  const question = "ప్రతి ప్యాకెట్‌లో ఏముంటుంది?";
+  const fact = "Each packet contains an address.";
+  let replacements = 0;
+  t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const data = JSON.parse(JSON.parse(opts.body).messages[1].content);
+    let result;
+    if (data.input) result = { translation: answer };
+    else if (data.weakQuestions) {
+      replacements++;
+      result = { questions: [null] };
+    } else if (data.sources) {
+      assert.equal(data.questions[0].answer, answer);
+      result = { checks: [{ strong: true, supported: true, sourceId: 1 }] };
+    } else
+      result = {
+        questions: [{ question, answer: fact }, null, {}, { answer: "" }],
+      };
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify(result) } }],
+    });
+  });
+  const result = await api("questions", {
+    lang: "te-IN",
+    facts: Array(5).fill(fact),
+  });
+  assert.deepEqual(result.questions, [{ question, answer }]);
+  assert.equal(replacements, 1);
 });

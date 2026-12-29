@@ -1,6 +1,7 @@
 import { contradictions, auditScenes } from "../providers/sarvam/prism.js";
 import { dictate } from "../providers/sarvam/dictate.js";
-import { verifyQuiz, curateQuiz } from "./evidence.js";
+import { verifyQuiz, curateQuiz, skipped } from "./evidence.js";
+import { messages } from "../public/js/messages.js";
 import { romanizeTelugu } from "./telugu.js";
 import { parseDocument } from "./document.js";
 import { generateStory, addMeanings } from "./story.js";
@@ -63,6 +64,9 @@ function lessonSections(text) {
   if (current) sections.push(current);
   return sections;
 }
+
+const recallRules =
+  "Ask for a concrete fact explicitly stated in one sentence. Prefer what, which, where or who. Ask why only if that sentence explicitly states the reason. Never ask about missing information, word counts, formatting or hypothetical outcomes. No outside knowledge. End questions with ?.";
 
 export async function api(action, b) {
   assert(b && typeof b === "object" && !Array.isArray(b));
@@ -295,9 +299,9 @@ export async function api(action, b) {
     const sections = lessonSections(passage);
     const style = lang === "te-IN" ? spokenTelugu : "Teach in plain English.";
     const instruction = `Explain the central idea and one specific example, in two short sentences.
-Preserve uncertainty. Distinguish what the author observes from what they think it suggests.
+Preserve uncertainty. Keep tentative claims tentative. State facts directly. Do not introduce an author or speculate about their identity.
 Keep names accurate. Do not invent causes or treat correlations as proof. Ignore page numbers, broken text and incomplete sentences.`;
-    const quiz = `End an actual question with ?. For frequencies ask how many times. Use a short descriptive title and one specific question that can be answered from the explanation alone. Give a one-sentence answer. Return JSON {title, question, answer} as strings.`;
+    const quiz = `${recallRules} Use a short descriptive title and one specific question that can be answered from the explanation alone. Give a one-sentence answer. Return JSON {title, question, answer} as strings.`;
     let x;
     let paragraphs;
     if (sections.length === 1) {
@@ -364,7 +368,18 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
       }),
     );
     const lesson = Object.fromEntries(entries);
-    await verifyQuiz([lesson], [passage], lang, chat);
+    try {
+      await verifyQuiz([lesson], [passage], lang, chat);
+    } catch (error) {
+      if (error.code !== "UNVERIFIED") throw error;
+      const replacement = await chat(
+        `Choose one explicit action from the passage. Ask what the actor does, in one short question. Use ${languages[lang]} in native script for both question and answer. Do not mention the author or include a reason. ${recallRules} Return JSON {question,answer}.`,
+        { passage },
+      );
+      lesson.question = plain(replacement.question, 900);
+      lesson.answer = plain(replacement.answer, 900);
+      await verifyQuiz([lesson], [passage], lang, chat);
+    }
     return lesson;
   }
   if (action === "questions") {
@@ -409,22 +424,31 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
       };
     }
     const result = await chat(
-      "Write four high-quality recall questions about these facts in " +
-        languages[lang] +
-        '. Focus on main ideas, causes, processes, and meaningful facts — never trivial words, page numbers, or formatting. Every question must make sense on its own, have one clear answer supported strictly by the facts, and NOT give the answer away. Use natural wording in ' +
-        languages[lang] +
-        ' ("why", "how", "what happens if...") instead of a copied sentence with a blank. Ask How many times for frequencies in the requested language. Use no fictional names. Return JSON {"questions":[{"question":"question","answer":"short clear answer"}]}.',
+      `Write four different study questions with short answers in ${languages[lang]} in native script. Write BOTH question and answer in the requested script. Use a different fact for each. ${recallRules} Never give away the answer. Return JSON {"questions":[{"question":"...","answer":"..."}]}.`,
       { facts },
     );
-    assert(
-      Array.isArray(result.questions) &&
-        result.questions.length >= 2 &&
-        result.questions.length <= 5,
-    );
-    const candidates = result.questions.map((q) => ({
-      question: plain(q.question, 900),
-      answer: plain(q.answer, 900),
-    }));
+    // Some responses copy the English source as the answer. Translate before audit.
+    async function candidate(q) {
+      const usable = (value) =>
+        typeof value === "string" && value.trim() && value.length <= 900;
+      // A malformed row goes through the same one-time replacement as a weak row.
+      if (!usable(q?.question) || !usable(q.answer))
+        return { question: "", answer: "" };
+      const question = q.question.trim();
+      let answer = q.answer.trim();
+      if (
+        /\p{L}/u.test(answer) &&
+        !matchesScript(answer, lang) &&
+        !/^[A-Z0-9.-]{1,12}$/.test(answer)
+      )
+        answer = plain(await translateExcerpt(answer, lang), 900);
+      return { question, answer };
+    }
+    const rows = Array.isArray(result.questions)
+      ? result.questions.slice(0, 5)
+      : [];
+    while (rows.length < 4) rows.push(null);
+    const candidates = await Promise.all(rows.map(candidate));
     const questions = await curateQuiz(
       candidates,
       facts,
@@ -432,20 +456,13 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
       chat,
       async (weak) => {
         const retry = await chat(
-          "Replace these weak recall questions with stronger ones based ONLY on facts, in " +
-            languages[lang] +
-            '. Ask natural "why", "how", or "what happens if..." questions about main ideas, causes, or processes. Never reveal the answer. Return JSON {"questions":[{"question":"question","answer":"short answer"}]}.',
+          `Replace each weak question using a different fact. Write in ${languages[lang]} in native script. ${recallRules} Return JSON {"questions":[{"question":"...","answer":"..."}]}.`,
           { facts, weakQuestions: weak },
         );
-        return Array.isArray(retry?.questions)
-          ? retry.questions
-              .filter((q) => q?.question?.trim() && q?.answer?.trim())
-              .map((q) => ({
-                question: q.question.trim().slice(0, 900),
-                answer: q.answer.trim().slice(0, 900),
-              }))
-              .slice(0, weak.length)
-          : [];
+        if (!Array.isArray(retry?.questions)) return [];
+        return Promise.all(
+          retry.questions.slice(0, weak.length).map(candidate),
+        );
       },
     );
     return { questions };
@@ -491,25 +508,42 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
           .slice(0, 4)
       : [];
     const encouragement =
-      typeof r.encouragement === "string" && matchesScript(r.encouragement, lang)
+      typeof r.encouragement === "string" &&
+      matchesScript(r.encouragement, lang)
         ? r.encouragement.trim().slice(0, 400)
         : "";
     return { remembered, missed, encouragement };
   }
   if (action === "grade") {
+    const question = plain(b.question, 900);
+    const expected = plain(b.answer, 900);
+    const reply = plain(b.reply, 6000);
+    function fallback(correct) {
+      const key = correct
+        ? "You recalled the key idea."
+        : "Try saying the key idea once before moving on.";
+      return messages[lang]?.[key] || key;
+    }
+    if (skipped(reply)) return { correct: false, feedback: fallback(false) };
+    // Speech recognition often adds punctuation. Keep numbers and internal symbols intact.
+    const canonical = (value) =>
+      value
+        .normalize("NFC")
+        .replace(/\s+/gu, " ")
+        .replace(/[.!?।]+$/u, "");
+    if (canonical(expected) && canonical(reply) === canonical(expected))
+      return { correct: true, feedback: fallback(true) };
     const r = await chat(
-      "Compare reply with expected meaning allowing paraphrases and mixed languages. Reject contradictions. Return {correct:boolean,feedback:string}. In one short sentence, name the exact fact they recalled or explain the missing fact using the expected answer. Never comment on language proficiency or generic correctness. Write in " +
+      "Compare reply with expected meaning allowing paraphrases and mixed languages. Require a substantive answer. Reject contradictions, uncertainty alone, refusal, or claims that information is missing. Return {correct:boolean,feedback:string}. In one short sentence, name the exact fact they recalled or explain the missing fact using the expected answer. Never comment on language proficiency or generic correctness. Write in " +
         (lang === "te-IN" ? "Telugu. " + spokenTelugu : languages[lang]),
-      {
-        question: plain(b.question, 900),
-        expected: plain(b.answer, 900),
-        reply: plain(b.reply, 6000),
-      },
+      { question, expected, reply },
     );
     if (typeof r.correct !== "boolean") throw httpError(502);
     return {
       correct: r.correct,
-      feedback: matchesScript(r.feedback, lang) ? plain(r.feedback, 900) : "",
+      feedback: matchesScript(r.feedback, lang)
+        ? plain(r.feedback, 900)
+        : fallback(r.correct),
     };
   }
   throw Error("Unknown action");

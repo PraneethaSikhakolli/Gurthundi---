@@ -6,9 +6,9 @@ import { storyPage } from "../public/js/story.js";
 
 function verdict(rows) {
   return {
-    checks: rows.map(({ source }) => ({
+    checks: rows.map(({ allowed }) => ({
       supported: true,
-      quote: source.slice(0, 15),
+      sourceId: allowed[0],
     })),
   };
 }
@@ -316,4 +316,21 @@ test("A named historical person may recur without turning a technical term into 
     return draft;
   });
   assert.equal(story.cast[0].name, "Ashoka");
+});
+
+test("A mistaken reference flag gets a second check before bypassing a lesson", async () => {
+  const sample = examples[3];
+  const decisions = [];
+  const story = await generateStory(sample.text, "English", async (_, input) => {
+    if (input.numberedPassage) return { reference: true };
+    if (input.passage) {
+      decisions.push(input.passage);
+      return { study: true };
+    }
+    if (input.rows) return verdict(input.rows);
+    if (input.bodies) return { bodies: input.bodies };
+    return structuredClone(sample);
+  });
+  assert.deepEqual(decisions, [sample.text]);
+  assert.equal(story.scenes.length, 5);
 });

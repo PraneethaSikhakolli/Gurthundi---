@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { localQuestionIssue, curateQuiz } from "../server/evidence.js";
+import {
+  localQuestionIssue,
+  curateQuiz,
+  verifyEvidence,
+  skipped,
+} from "../server/evidence.js";
 
 const source =
   "Trees cool city streets by shading pavement. Leaves also release water vapour through evaporation, absorbing heat from the surrounding air.";
@@ -43,7 +48,8 @@ test("localQuestionIssue catches answer leaks, random blanks, and missing questi
   assert.equal(
     localQuestionIssue(
       {
-        question: "How do tree leaves cool the surrounding air besides shading?",
+        question:
+          "How do tree leaves cool the surrounding air besides shading?",
         answer: "By releasing water vapour that absorbs heat.",
       },
       source,
@@ -74,7 +80,7 @@ test("curateQuiz regenerates weak questions once and drops any still weak instea
     checks: input.questions.map((q) => ({
       strong: !q.question.includes("bad"),
       supported: !q.question.includes("bad"),
-      quote: "Trees cool city streets",
+      sourceId: 1,
       reason: q.question.includes("bad") ? "Too vague." : "",
     })),
   });
@@ -106,7 +112,7 @@ test("curateQuiz accepts a strong regenerated Telugu question", async () => {
       checks: input.questions.map((q) => ({
         strong: q.question.includes("ఎందుకు"),
         supported: q.question.includes("ఎందుకు"),
-        quote: "న్యూక్లియస్ ఉండదు",
+        sourceId: 2,
         reason: "Not specific.",
       })),
     }),
@@ -119,4 +125,119 @@ test("curateQuiz accepts a strong regenerated Telugu question", async () => {
   );
   assert.equal(result.length, 1);
   assert.match(result[0].question, /ఎందుకు/);
+});
+
+test("Cross-language review requires evidence from the correct row", async () => {
+  const rows = [
+    {
+      source: "A message is divided into packets.",
+      scene: { body: "మెసేజ్‌ని ప్యాకెట్లుగా విడగొట్టారు." },
+    },
+    {
+      source: "Each packet contains the destination address.",
+      scene: { body: "ప్రతి ప్యాకెట్‌లో అడ్రస్ ఉంది." },
+    },
+  ];
+  const review = (checks) =>
+    verifyEvidence(
+      rows,
+      "Telugu",
+      async (_, data) => {
+        assert.deepEqual(
+          data.sources.map((s) => s.text),
+          rows.map((r) => r.source),
+        );
+        return { checks };
+      },
+      "Check scenes.",
+    );
+  const first = { supported: true, sourceId: 1 };
+  const last = { supported: true, sourceId: 2 };
+  await review([first, last]);
+  for (const invalid of [
+    [last, first],
+    [first],
+    [first, last, last],
+    [first, { ...last, supported: false }],
+    [first, { supported: true, quote: rows[1].scene.body }],
+  ])
+    await assert.rejects(review(invalid), { code: "UNVERIFIED" });
+});
+
+test("A why question cannot cite a mere description of packets", async () => {
+  const facts = ["A message is divided into smaller packets."];
+  const audit = async () => ({
+    checks: [{ sourceId: 1, strong: true, supported: true }],
+  });
+  const q = {
+    question: "మెసేజ్‌ని ఎందుకు విడగొట్టారు?",
+    answer: "ట్రాఫిక్ ఎక్కువగా ఉండటం వల్ల.",
+  };
+  await assert.rejects(curateQuiz([q], facts, "te-IN", audit), {
+    code: "UNVERIFIED",
+  });
+  assert.ok(
+    localQuestionIssue(
+      { ...q, answer: "కారణం ఇక్కడ ఇవ్వబడలేదు." },
+      facts[0],
+      "te-IN",
+    ),
+  );
+  assert.ok(
+    localQuestionIssue(
+      { ...q, answer: "కారణం ఇక్కడ చెప్పలేదు." },
+      facts[0],
+      "te-IN",
+    ),
+  );
+});
+
+test("Explicit skips in every reading language are distinct from a substantive reply", () => {
+  for (const text of [
+    "I don’t know.",
+    "నాకు తెలియదు!",
+    "मुझे नहीं पता",
+    "தெரியாது",
+    "ಗೊತ್ತಿಲ್ಲ",
+    "അറിയില്ല",
+    "मला माहीत नाही",
+    "আমি জানি না",
+    "મને ખબર નથી",
+    "ਮੈਨੂੰ ਨਹੀਂ ਪਤਾ",
+    "ମୁଁ ଜାଣିନି",
+  ])
+    assert.ok(skipped(text), text);
+  assert.equal(
+    skipped("I don't know the name, but each packet carries an address."),
+    false,
+  );
+});
+
+test("Kannada ಪ್ಯಾಕೆಟ್ contains the letters ಯಾಕೆ but does not ask why", async () => {
+  const facts = ["Each packet contains the destination address."];
+  const audit = async () => ({
+    checks: [{ sourceId: 1, strong: true, supported: true }],
+  });
+  const q = {
+    question: "ಪ್ರತಿಯೊಂದು ಪ್ಯಾಕೆಟ್‌ನಲ್ಲಿ ಯಾವ ವಿಳಾಸ ಇರುತ್ತದೆ?",
+    answer: "ಗಮ್ಯಸ್ಥಾನದ ವಿಳಾಸ",
+  };
+  assert.deepEqual(await curateQuiz([q], facts, "kn-IN", audit), [q]);
+  await assert.rejects(
+    curateQuiz(
+      [{ ...q, question: "ಯಾಕೆ ಪ್ಯಾಕೆಟ್ ಕಳುಹಿಸುತ್ತಾರೆ?" }],
+      facts,
+      "kn-IN",
+      audit,
+    ),
+  );
+});
+
+test("A source sentence in English cannot be a Telugu quiz answer", () => {
+  const answer = "Each packet contains the destination address.";
+  const question = "ప్రతి ప్యాకెట్‌లో ఏముంటుంది?";
+  assert.match(
+    localQuestionIssue({ question, answer }, answer, "te-IN"),
+    /script/,
+  );
 });

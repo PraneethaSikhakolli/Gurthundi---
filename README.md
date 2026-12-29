@@ -103,9 +103,14 @@ Rooms use Supabase Postgres through the server. The rest of the app works withou
 npm test
 npm run smoke
 npm run check:languages -- te-IN
+npm run check:languages -- --full
 ```
 
-The last two commands use live credits. **API health** in the help menu shows recent request IDs, status and latency. Run its live transliteration check to verify connectivity. A configured key alone does not prove availability.
+Only `npm test` runs offline. The other commands spend Sarvam credits. The full check runs two spoken lessons and a five-scene story with recall in English and all ten Indian languages. Add language codes after `--full` for a smaller run.
+
+Story and quiz reviews cite numbered sentences from the original passage. Each scene must match its assigned evidence. If verification still fails after a retry, the passage stays available in Focus Reader.
+
+After deployment, check that `/ui/dictate.js` and `/ui/teach.js` load and compare `/js/app.js` with the release copy. **API health** in the help menu shows recent request IDs, status and latency. Run its live transliteration check to verify connectivity. A configured key alone does not prove availability.
 
 | Capability | Sarvam integration |
 | --- | --- |
