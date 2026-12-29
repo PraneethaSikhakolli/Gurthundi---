@@ -1,6 +1,6 @@
 import { contradictions, auditScenes } from "../providers/sarvam/prism.js";
 import { dictate } from "../providers/sarvam/dictate.js";
-import { verifyQuiz } from "./evidence.js";
+import { verifyQuiz, curateQuiz } from "./evidence.js";
 import { romanizeTelugu } from "./telugu.js";
 import { parseDocument } from "./document.js";
 import { generateStory, addMeanings } from "./story.js";
@@ -409,21 +409,45 @@ Keep names accurate. Do not invent causes or treat correlations as proof. Ignore
       };
     }
     const result = await chat(
-      "Write four different short recall questions about these facts in " +
+      "Write four high-quality recall questions about these facts in " +
         languages[lang] +
-        '. Ask a direct question ending in ?. Ask How many times for frequencies in the requested language. Never give the answer in the question. Use no fictional names. Each answer must follow from the supplied facts. Return JSON {"questions":[{"question":"question","answer":"short answer"}]}.',
+        '. Focus on main ideas, causes, processes, and meaningful facts — never trivial words, page numbers, or formatting. Every question must make sense on its own, have one clear answer supported strictly by the facts, and NOT give the answer away. Use natural wording in ' +
+        languages[lang] +
+        ' ("why", "how", "what happens if...") instead of a copied sentence with a blank. Ask How many times for frequencies in the requested language. Use no fictional names. Return JSON {"questions":[{"question":"question","answer":"short clear answer"}]}.',
       { facts },
     );
     assert(
       Array.isArray(result.questions) &&
-        result.questions.length >= 3 &&
+        result.questions.length >= 2 &&
         result.questions.length <= 5,
     );
-    const questions = result.questions.map((q) => ({
+    const candidates = result.questions.map((q) => ({
       question: plain(q.question, 900),
       answer: plain(q.answer, 900),
     }));
-    await verifyQuiz(questions, facts, lang, chat);
+    const questions = await curateQuiz(
+      candidates,
+      facts,
+      lang,
+      chat,
+      async (weak) => {
+        const retry = await chat(
+          "Replace these weak recall questions with stronger ones based ONLY on facts, in " +
+            languages[lang] +
+            '. Ask natural "why", "how", or "what happens if..." questions about main ideas, causes, or processes. Never reveal the answer. Return JSON {"questions":[{"question":"question","answer":"short answer"}]}.',
+          { facts, weakQuestions: weak },
+        );
+        return Array.isArray(retry?.questions)
+          ? retry.questions
+              .filter((q) => q?.question?.trim() && q?.answer?.trim())
+              .map((q) => ({
+                question: q.question.trim().slice(0, 900),
+                answer: q.answer.trim().slice(0, 900),
+              }))
+              .slice(0, weak.length)
+          : [];
+      },
+    );
     return { questions };
   }
   if (action === "teach") {
