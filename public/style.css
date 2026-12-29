@@ -5,7 +5,7 @@
   --ink: #132f29;
   --green: #126252;
   --line: #e3e4dc;
-  --soft: #66726d;
+  --soft: #55655e;
   --paper: #faf9f3;
 }
 body {
@@ -770,14 +770,6 @@ header .bar .brand {
   font-size: 13px;
   font-weight: 500;
   max-width: 105px;
-}
-.ocrHint {
-  font-size: 13px;
-  margin: 10px auto 0;
-}
-.ocrHint select {
-  max-width: 100%;
-  margin-top: 6px;
 }
 .playback,
 .speed,

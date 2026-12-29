@@ -1889,7 +1889,10 @@ const handlers = {
       ? scene.meaning || scene.excerpt
       : $(".focusText .sentence")?.textContent || $(".prose")?.textContent || item.text || "";
     const [gap] = blanks({ scenes: [{ excerpt: passage }] });
-    if (!gap) return list("recall");
+    if (!gap) {
+      modal.close();
+      return list("recall");
+    }
     dismissGoal();
     openDialog(`<h2>${t("Quick recall")}</h2><p>${esc(gap.question)}</p>
       <textarea rows="2" aria-label="${t("Your answer")}"></textarea>

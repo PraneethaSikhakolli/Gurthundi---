@@ -249,7 +249,7 @@
   gap: 6px;
   margin: 12px 0;
 }
-.steps span {
+.steps > span {
   height: 5px;
   background: #eee9dc;
   border-radius: 8px;
