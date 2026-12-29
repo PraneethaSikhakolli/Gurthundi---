@@ -71,7 +71,7 @@ export function watchReading(item) {
     const visible =
       document.visibilityState === "visible" &&
       document.hasFocus() &&
-      !document.querySelector("dialog[open]") &&
+      !document.querySelector("dialog[open]:not(.goalNotice)") &&
       rect.top < innerHeight &&
       rect.bottom > 0;
     const ms = elapsed(last, now, active, visible);

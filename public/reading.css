@@ -343,29 +343,24 @@ dialog:has(.definition) #saveWord[hidden] {
 }
 .bookOwl svg { width: 52px; height: 48px; }
 .bookOwl[aria-expanded="false"] svg { width: 22px; }
-.owlNote:empty, .bookOwl.asleep .pupils, .bookOwl:not(.asleep) .lids { display: none; }
-.owlNote {
+.bookOwl.asleep .pupils, .bookOwl:not(.asleep) .lids { display: none; }
+dialog.goalNotice {
   position: fixed;
-  z-index: 15;
-  bottom: max(12px, env(safe-area-inset-bottom));
-  right: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  max-width: calc(100vw - 24px);
-  gap: 4px 10px;
-  box-shadow: 0 6px 22px #163e3924;
-  background: #e2f1de;
-  color: #154635;
-  padding: 8px 12px;
-  border-radius: 14px;
-  font-size: 14px;
+  inset: 0;
+  margin: auto;
+  box-sizing: border-box;
+  width: min(28rem, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: clamp(12px, 4vw, 24px);
 }
-.owlNote button { min-height: 44px; padding: 6px; text-decoration: underline; }
+.goalHead { display: flex; justify-content: space-between; align-items: center; }
+.goalHead h2 { margin: 0; }
+.goalHead button { min-width: 44px; font-size: 24px; }
+.goalNotice .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (prefers-reduced-motion: no-preference) {
   .bookOwl:not(.asleep) .pupils { animation: scanLine 3s ease-in-out infinite; }
-  .bookOwl:has(+ .owlNote:not(:empty)) svg { animation: owlHop .65s ease-out 2; }
+  body:has(dialog.goalNotice[open]) .bookOwl svg { animation: owlHop .65s ease-out 2; }
 }
 @keyframes scanLine {
   0%, 100% { transform: translateX(-3px); }

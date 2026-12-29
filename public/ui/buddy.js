@@ -17,10 +17,7 @@ export function mountBuddy(meter) {
   button.setAttribute("aria-label", t("Reading buddy"));
   button.setAttribute("data-hint", t("Reading buddy"));
   button.innerHTML = owlArt;
-  const bubble = document.createElement("span");
-  bubble.className = "owlNote";
-  bubble.setAttribute("role", "status");
-  meter.after(button, bubble);
+  meter.after(button);
   const expand = (open) => button.setAttribute("aria-expanded", String(open));
   expand(localStorage.owlSmall !== "1");
   button.onclick = () => {
@@ -31,13 +28,6 @@ export function mountBuddy(meter) {
   return (reading, celebrate) => {
     button.classList.toggle("asleep", !reading);
     if (!celebrate) return;
-    bubble.innerHTML = `<strong>${t("Daily goal reached!")}</strong>
-      <button type="button" data-do="goalRecall">${t("Quick recall")}</button>
-      <button type="button">${t("Keep reading")}</button>`;
-    const dismiss = () => bubble.replaceChildren();
-    bubble.lastElementChild.onclick = dismiss;
-    setTimeout(() => {
-      if (!bubble.matches(":focus-within, :hover")) dismiss();
-    }, 20000);
+    button.dispatchEvent(new Event("readinggoal", { bubbles: true }));
   };
 }

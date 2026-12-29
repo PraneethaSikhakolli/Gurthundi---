@@ -484,6 +484,29 @@ function home() {
     };
   }
 }
+document.addEventListener("readinggoal", () => {
+  const quote = t("One page today makes tomorrow’s book shorter.");
+  modal.classList.add("goalNotice");
+  openDialog(`<div class="goalHead"><h2>${t("Daily goal reached!")}</h2>
+    <button data-do="close" aria-label="${t("Close")}">×</button></div>
+    <p>${quote}</p><button class="secondary" id="hearGoal">${icon("sound")} ${t("Listen")}</button>
+    <small role="status"></small><div class="actions">
+    ${btn("goalRecall", "Quick recall", "", "primary")}
+    ${btn("close", "Keep reading", "", "secondary")}</div>`);
+  const listen = $("#hearGoal");
+  listen.onclick = async () => {
+    try {
+      await playQuote(quote, uiLang, api, speed, listen);
+    } catch {
+      listen.nextElementSibling.textContent = t("Cannot play audio. Please retry.");
+    }
+  };
+  modal.addEventListener("close", dismissGoal, { once: true });
+});
+function dismissGoal() {
+  silence();
+  modal.classList.remove("goalNotice");
+}
 function openDialog(html) {
   modal.innerHTML = html;
   modal.showModal();
@@ -1887,10 +1910,10 @@ const handlers = {
     const scene = item.scenes && displayedChapter.scenes[item.slide || 0];
     const passage = scene
       ? scene.meaning || scene.excerpt
-      : $(".focusText .sentence")?.textContent || $(".prose").textContent;
+      : $(".focusText .sentence")?.textContent || $(".prose")?.textContent || item.text || "";
     const [gap] = blanks({ scenes: [{ excerpt: passage }] });
     if (!gap) return list("recall");
-    $(".owlNote")?.replaceChildren();
+    dismissGoal();
     openDialog(`<h2>${t("Quick recall")}</h2><p>${esc(gap.question)}</p>
       <textarea rows="2" aria-label="${t("Your answer")}"></textarea>
       <details><summary>${t("Show answer")}</summary><p>${esc(gap.answer)}</p></details>
