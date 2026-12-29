@@ -522,20 +522,6 @@ dialog button:focus-visible {
   border-radius: 999px;
 }
 
-/* Subtle interactive reading token highlight */
-.focusText .token {
-  border-radius: 5px;
-  padding: 0 1px;
-  transition: background 140ms ease, color 140ms ease;
-}
-
-.focusText .savedTerm,
-.focusText .hint {
-  background: linear-gradient(180deg, transparent 58%, #fae4a2 58%);
-  text-decoration: none;
-  border-bottom: 1.5px solid #c97f2d;
-}
-
 /* Audio equalizer bars when a Listen / Pronounce / Recap button is playing */
 .eqBars {
   display: inline-flex;

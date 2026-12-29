@@ -10,3 +10,5 @@ Gurthundi-*
 .vercel/
 public/pdf/
 dist/
+/*.mp4
+/*.mov

@@ -85,16 +85,27 @@
   letter-spacing: inherit;
   color: inherit;
   overflow-wrap: anywhere;
+  line-height: 1.45;
+  border-radius: 5px;
+  padding: 0 1px;
 }
-.focusText .savedTerm,
-.focusText .hint,
 .focusText .token:hover,
 .focusText .token:focus-visible {
-  background: #fcf0c6;
-  text-decoration: underline;
-  text-decoration-color: #a55929;
-  text-underline-offset: 4px;
+  background: #e0eee5;
   cursor: pointer;
+}
+.focusText .hint,
+.focusText .savedTerm {
+  background: #ffe6a1;
+  color: #17382e;
+  cursor: pointer;
+}
+.focusText .savedTerm {
+  box-shadow: inset 0 -2px #ad631c;
+}
+.focusText .token:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
 }
 #phrase:not([hidden]) {
   position: fixed;
