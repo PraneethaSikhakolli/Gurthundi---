@@ -819,6 +819,138 @@ html.motion-paused .recallEmpty svg.emptyArt {
   animation: none !important;
 }
 
+/* ── Enhanced 5-Scene Story Controls, Prism Trust Pill & Story Mode Picker ── */
+.storyModeBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f2f7f1;
+  border: 1px solid #d7e5d6;
+}
+.storyModeBar[hidden] {
+  display: none;
+}
+.storyModeBar small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--green);
+  margin-right: 4px;
+}
+.storyModeBar button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #c6dacb;
+  background: #fffefa;
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 550;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.storyModeBar button[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+
+.steps.storyNav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0;
+}
+.steps.storyNav .stepBtn {
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  background: #edf0e6;
+  color: #5c6c65;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  transition: transform 180ms ease, background 220ms ease, color 180ms ease, border-color 180ms ease;
+}
+.steps.storyNav .stepBtn.filled {
+  background: #d9ecdf;
+  color: var(--green);
+}
+.steps.storyNav .stepBtn.current {
+  background: var(--green);
+  color: white;
+  border-color: #0e4a3d;
+  box-shadow: 0 3px 10px rgba(18, 98, 82, 0.25);
+}
+.steps.storyNav .stepBtn:hover:not(.current) {
+  transform: translateY(-1px);
+  border-color: #8ab4a1;
+}
+
+.storyAudioRow {
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+  margin-bottom: 10px;
+}
+
+.prismBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 1.3;
+  cursor: help;
+}
+.prismBadge.strong {
+  background: #e1f2e7;
+  color: #14543e;
+  border: 1px solid #b5dec4;
+}
+.prismBadge.warn {
+  background: #fff2d6;
+  color: #7d4a14;
+  border: 1px solid #ebd094;
+}
+.prismDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.storyRecovery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.gardenBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.gardenMedal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff1c2 0%, #f8d483 100%);
+  color: #6b3f16;
+  border: 1px solid #e4ba64;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(180, 120, 30, 0.14);
+}
+
 @media (prefers-reduced-motion: reduce) {
   #ambientCanvas,
   .hero .bookSparks {

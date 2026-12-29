@@ -307,6 +307,16 @@ function badges() {
     .join("")}</section>`;
 }
 
+function gardenBadges() {
+  const earned = readingBadges(stats());
+  if (!earned.length) return "";
+  return `<div class="gardenBadges" aria-label="${t("Reading badges")}">${earned
+    .map(
+      (days) =>
+        `<span class="gardenMedal" title="${days} ${t("day streak")}">★ ${days} ${t("day streak")}</span>`,
+    )
+    .join("")}</div>`;
+}
 function report(items) {
   const locale = document.documentElement.lang;
   const format = new Intl.DateTimeFormat(locale, {
@@ -325,7 +335,7 @@ function report(items) {
     ["Correct answers", sum("right") + "/" + sum("total")],
     ["Reading days", days.filter((d) => d.ms >= 60000).length + "/7"],
   ];
-  return `<section class="report"><div class="garden"><h3>${t("Reading garden")}</h3><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${garden(items)}</div>
+  return `<section class="report"><div class="garden"><h3>${t("Reading garden")}</h3><small>${t(items.length ? "Read to grow your garden. Recall to grow flowers." : "Read a chapter to plant a tree.")}</small>${gardenBadges()}${garden(items)}</div>
  <div class="week"><h3>${t("Last 7 days")}</h3><div class="bars">${days.map((d) => `<button class="dayBar" type="button" aria-label="${format.format(new Date(d.day + "T12:00:00"))} · ${duration(d.ms, locale)}"><i style="height:${d.ms ? Math.max(3, (d.ms / high) * 48) : 1}px"></i>${d.day.slice(8)}</button>`).join("")}</div>
  <div class="measures">${measures.map(([key, num]) => `<small>${t(key)} <b>${num}</b></small>`).join("")}</div></div></section>`;
 }
