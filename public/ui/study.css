@@ -86,6 +86,7 @@
   color: inherit;
   overflow-wrap: anywhere;
 }
+.focusText .savedTerm,
 .focusText .hint,
 .focusText .token:hover,
 .focusText .token:focus-visible {

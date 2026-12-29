@@ -529,6 +529,7 @@ dialog button:focus-visible {
   transition: background 140ms ease, color 140ms ease;
 }
 
+.focusText .savedTerm,
 .focusText .hint {
   background: linear-gradient(180deg, transparent 58%, #fae4a2 58%);
   text-decoration: none;

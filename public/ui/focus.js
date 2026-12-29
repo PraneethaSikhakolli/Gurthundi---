@@ -150,6 +150,34 @@ export function focusView(item, env) {
   watchReading(item);
   const $ = (s) => document.querySelector(s);
   const region = $(".focusText");
+  function markSaved() {
+    const saved = new Map();
+    for (const card of db.data.cards) {
+      if (card.kind === "concept" || !card.sentence) continue;
+      const key = card.sentence.trim().normalize("NFC");
+      if (!saved.has(key)) saved.set(key, []);
+      saved.get(key).push(card.word);
+    }
+    for (const line of region.querySelectorAll(".sentence")) {
+      const text = line.textContent;
+      for (const word of saved.get(text.trim()) || []) {
+        let offset = 0;
+        termParts(text, word).forEach((part, index) => {
+          if (index % 2) {
+            let start = 0;
+            for (const node of line.childNodes) {
+              const end = start + node.textContent.length;
+              if (start >= offset && end <= offset + part.length)
+                node.classList?.add("savedTerm");
+              start = end;
+            }
+          }
+          offset += part.length;
+        });
+      }
+    }
+  }
+  markSaved();
   $("#explainLang").onchange = (e) => {
     item.lang = e.target.value;
     save();
@@ -379,6 +407,7 @@ export function focusView(item, env) {
             ),
           });
           e.target.disabled = true;
+          markSaved();
           e.target.textContent = "Saved";
           sense.querySelector("button[data-do=recall]").textContent =
             "Recall now →";
